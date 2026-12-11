@@ -858,7 +858,7 @@
 
     async function callGeminiAPI(payload) {
       const apiKey = '';
-      const directEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`;
+      const directEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
       const proxyEndpoint = '/api/gemini';
       const isHosted = isHostedNetlifyEnv();
       let useProxy = isHosted;
