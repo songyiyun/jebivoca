@@ -25,7 +25,7 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const OVERALL_DEADLINE_MS = 9500;
+  const OVERALL_DEADLINE_MS = 10000;
   const startTime = Date.now();
 
   try {
@@ -48,8 +48,8 @@ module.exports = async function handler(req, res) {
     const requestedMaxTokens = Number(body?.generationConfig?.maxOutputTokens);
     const safeMaxTokens =
       Number.isFinite(requestedMaxTokens) && requestedMaxTokens > 0
-        ? Math.min(8192, Math.max(2048, requestedMaxTokens))
-        : 2500;
+        ? Math.min(8192, Math.max(1200, requestedMaxTokens))
+        : 1600;
 
     const incomingGenConfig = { ...(body.generationConfig || {}) };
     delete incomingGenConfig.thinkingConfig;
@@ -61,8 +61,8 @@ module.exports = async function handler(req, res) {
     };
 
     const models = [
-      { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 5000 },
-      { name: 'gemini-3.5-flash', useThinkingZero: true, maxWaitMs: 4200 }
+      { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 6500 },
+      { name: 'gemini-3.1-flash-lite', useThinkingZero: true, maxWaitMs: 3500 }
     ];
 
     let lastError = null;
@@ -71,7 +71,7 @@ module.exports = async function handler(req, res) {
 
     for (const modelSpec of models) {
       const remainingMs = OVERALL_DEADLINE_MS - (Date.now() - startTime);
-      if (remainingMs < 1200) break;
+      if (remainingMs < 2000) break;
 
       const attemptTimeout = Math.min(modelSpec.maxWaitMs, remainingMs);
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
