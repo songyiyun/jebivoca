@@ -859,7 +859,7 @@
     async function callGeminiAPI(payload) {
       const apiKey = '';
       const directEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`;
-      const proxyEndpoint = '/api/gemini';
+      const proxyEndpoint = '/gemini';
       const isHosted = isHostedNetlifyEnv();
       let useProxy = isHosted;
 
@@ -893,7 +893,7 @@
 
           if (useProxy && res.status === 404) {
             if (isHosted) {
-              throw new Error('서버리스 함수(/api/gemini) 경로(404)를 찾을 수 없습니다. 잠시 후 다시 시도해 주세요.');
+              throw new Error('서버리스 함수(/gemini) 경로(404)를 찾을 수 없습니다. 잠시 후 다시 시도해 주세요.');
             }
             useProxy = false;
             continue;
