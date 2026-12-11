@@ -5,7 +5,8 @@
  */
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Origin', 'https://jebivoca.vercel.app');
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
 
@@ -60,8 +61,8 @@ module.exports = async function handler(req, res) {
     };
 
     const models = [
-      { name: 'gemini-2.5-flash-lite', useThinkingZero: true, maxWaitMs: 5000 },
-      { name: 'gemini-2.5-flash', useThinkingZero: true, maxWaitMs: 4200 }
+      { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 5000 },
+      { name: 'gemini-3.5-flash', useThinkingZero: true, maxWaitMs: 4200 }
     ];
 
     let lastError = null;
