@@ -83,7 +83,7 @@
           const manifestObj = {
             name: '제비단어 - JebiVoca',
             short_name: '제비단어',
-            description: '공무원·계리직 영단어 AI 분석 및 플래시카드 학습장',
+            description: '공무원·계리직 영단어 AI 분석 및 학습장',
             start_url: window.location.origin + window.location.pathname,
             scope: window.location.origin + '/',
             display: 'standalone',
@@ -3405,7 +3405,7 @@
       };
 
       const toggleExcludeFromTest = (id) => {
-        if (!requireLogin('플래시카드 제외 설정 저장')) return;
+        if (!requireLogin('학습 제외 설정 저장')) return;
         setWords((prev) =>
           prev.map((w) => (w.id === id ? { ...w, excludeFromTest: !w.excludeFromTest } : w))
         );
@@ -4194,7 +4194,7 @@
       const guideItems = [
         {
           title: '1. Google 로그인 및 클라우드 저장 안내',
-          body: '로그인 전에는 기본 10단어 미리보기와 AI 단어 분석 미리보기, 플래시카드 체험만 제공되며 데이터가 저장되지 않습니다. 상단 Google 아이콘으로 로그인하면 개인 계정에 단어장·태그·학습 기록이 실시간으로 안전하게 저장됩니다.'
+          body: '로그인 전에는 기본 10단어 미리보기와 AI 단어 분석 미리보기, 학습 체험만 제공되며 데이터가 저장되지 않습니다. 상단 Google 아이콘으로 로그인하면 개인 계정에 단어장·태그·학습 기록이 실시간으로 안전하게 저장됩니다.'
         },
         {
           title: '2. 단어 추가 및 AI 분석',
@@ -4205,8 +4205,8 @@
           body: '상단 검색창에서 언제든 단어·뜻·연관어를 검색할 수 있으며, 유형(단어·숙어·실무), 상태(암기·미암기)와 직접 만든 태그를 중복 조합해 모아 볼 수 있습니다. 태그는 설정 > 태그 관리에서 생성·수정·삭제할 수 있습니다.'
         },
         {
-          title: '4. 플래시카드 학습·점검 및 단축키',
-          body: '플래시카드 탭에서 어휘·범위·태그를 조합해 학습하고, 완료 후 미암기 단어의 태그 지정·PDF 출력·재점검을 진행할 수 있습니다. 키보드 연결 시 Space/Enter/↓(뜻 확인), ←/X(미암기), →/O(암기), ↑(이전), D(상세 보기) 단축키를 지원합니다.'
+          title: '4. 학습·점검 및 단축키',
+          body: '학습 탭에서 어휘·범위·태그를 조합해 학습하고, 완료 후 미암기 단어의 태그 지정·PDF 출력·재점검을 진행할 수 있습니다. 키보드 연결 시 Space/Enter/↓(뜻 확인), ←/X(미암기), →/O(암기), ↑(이전), D(상세 보기) 단축키를 지원합니다.'
         },
         {
           title: '5. PDF 생성, 백업 및 글씨 크기 설정',
@@ -4409,7 +4409,7 @@
                       : 'bg-slate-100/75 dark:bg-slate-900/60 border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <span>플래시카드</span>
+                  <span>학습</span>
                   {testSession && !testSession.finished && (
                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" title="진행 중인 학습 있음" />
                   )}
@@ -6258,51 +6258,11 @@
                         <button
                           type="button"
                           onClick={() => {
-                            if (!requireLogin('일괄 암기 상태 변경')) return;
-                            setBatchActionConfirm({
-                              ids: selectedIds,
-                              action: 'memorize',
-                              label: `선택한 ${selectedIds.length}개 단어를 암기 완료로 표시할까요?`
-                            });
-                          }}
-                          className="h-8 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
-                        >
-                          암기 처리
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!requireLogin('일괄 미암기 상태 변경')) return;
-                            setBatchActionConfirm({
-                              ids: selectedIds,
-                              action: 'unmemorize',
-                              label: `선택한 ${selectedIds.length}개 단어를 미암기로 표시할까요?`
-                            });
-                          }}
-                          className="h-8 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
-                        >
-                          미암기 처리
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openTagAssignModal(
-                              selectedIds,
-                              `선택 단어 ${selectedIds.length}개 태그 지정`
-                            )
-                          }
-                          className="h-8 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-indigo-700 dark:text-indigo-300"
-                        >
-                          태그 지정
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!requireLogin('일괄 플래시카드 제외')) return;
+                            if (!requireLogin('일괄 학습 제외')) return;
                             setBatchActionConfirm({
                               ids: selectedIds,
                               action: 'exclude_on',
-                              label: `선택한 ${selectedIds.length}개 단어를 플래시카드에서 제외할까요?`
+                              label: `선택한 ${selectedIds.length}개 단어를 학습에서 제외할까요?`
                             });
                           }}
                           className="h-8 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
@@ -6316,7 +6276,7 @@
                             setBatchActionConfirm({
                               ids: selectedIds,
                               action: 'exclude_off',
-                              label: `선택한 ${selectedIds.length}개 단어의 플래시카드 제외를 해제할까요?`
+                              label: `선택한 ${selectedIds.length}개 단어의 학습 제외를 해제할까요?`
                             });
                           }}
                           className="h-8 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
@@ -6607,7 +6567,7 @@
                                           onChange={() => toggleExcludeFromTest(w.id)}
                                           className="w-3.5 h-3.5 rounded accent-indigo-600 cursor-pointer"
                                         />
-                                        <span>플래시카드에서 제외</span>
+                                        <span>학습에서 제외</span>
                                       </label>
 
                                       <div className="flex items-center gap-1.5">
@@ -6893,7 +6853,7 @@
                         onClick={() => startSelfTest()}
                         className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-extrabold transition"
                       >
-                        플래시카드 시작 ({plannedTestCount}개)
+                        학습 시작 ({plannedTestCount}개)
                       </button>
 
                       <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -6907,7 +6867,7 @@
                       </div>
                       <div className="space-y-1">
                         <h3 className="text-[15px] font-extrabold text-slate-900 dark:text-white">
-                          플래시카드 학습 완료
+                          학습 완료
                         </h3>
                         <p className="text-xs text-slate-600 dark:text-slate-300">
                           총 {Object.keys(testSession.results).length}개 중{' '}
@@ -7275,12 +7235,12 @@
                           <button
                             type="button"
                             onClick={() => {
-                              if (!requireLogin('플래시카드 제외 설정 저장')) return;
+                              if (!requireLogin('학습 제외 설정 저장')) return;
                               const nextExcluded = !activeTestWord.excludeFromTest;
                               toggleExcludeFromTest(activeTestWord.id);
                               showToast(
                                 nextExcluded
-                                  ? '다음 플래시카드부터 이 단어를 제외합니다.'
+                                  ? '다음 학습부터 이 단어를 제외합니다.'
                                   : '학습 제외를 해제했습니다.'
                               );
                             }}
