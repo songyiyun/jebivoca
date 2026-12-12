@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="jebi-app-version" content="2026.12.12.19" />
+  <meta name="jebi-app-version" content="2026.12.12.20" />
   <title>제비단어 - JebiVoca</title>
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
   <script>
@@ -188,7 +188,7 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.19';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.20';
 
       async function clearCachesAndReload() {
         try {
@@ -1078,7 +1078,7 @@
 
     function getGeminiProxyUrl() {
       try {
-        if (window.location && window.location.origin && window.location.origin !== 'null') {
+        if (window.location?.origin && window.location.origin !== 'null') {
           return `${window.location.origin}/api/gemini`;
         }
       } catch (e) {}
@@ -1233,8 +1233,8 @@
 
           if (useProxy && res.status === 404) {
             if (isHosted) {
-              const serverReason = data?.error?.message ? ` (${data.error.message})` : '';
-              throw new Error(`서버리스 함수(${proxyEndpoint}) 404 오류${serverReason}. 잠시 후 다시 시도해 주세요.`);
+              const serverDetail = data?.error?.message ? ` (${data.error.message})` : '';
+              throw new Error(`서버리스 함수(${proxyEndpoint}) 404 오류${serverDetail}. 잠시 후 다시 시도해 주세요.`);
             }
             useProxy = false;
             continue;
@@ -1353,7 +1353,7 @@
 - m: 공무원 시험에서 빈출도와 중요도가 가장 높은 핵심 뜻 TOP 3만 우선 추려 1개~3개로 구성. 빈출·중요 뜻이 1~2개뿐이면 억지로 3개를 채우지 말고 과감히 1~2개만 반환하며 지엽적인 뜻은 절대 넣지 말 것. '(통증 등을)', '(기분을)', '(~을)' 같은 괄호 부가 설명이나 목적어 수식어를 절대 넣지 말고 핵심 뜻·동사만 간결히 표기.
 - pm: 일반 뜻(m)과 개념·뉘앙스가 완전히 다른 독립 전문·실무 뜻(예: account의 '계좌', deposit의 '예금', premium의 '보험료', competent의 '관할권이 있는')만 수록. m에 '무게를 달다'가 있는데 pm에 '무게를 측정하다'를 넣는 식의 유의어·말바꾸기·상황만 덧붙인 중복 표현은 절대 금지(해당 없으면 반드시 []).
 - r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 9급 국가직·지방직·계리직 공무원 기출 빈출 어휘 우선으로 분류별 최대 3개까지만 엄선. 초등·중등 수준의 너무 기초적인 단어(예: big, small, good, bad, fast, slow, make, get 등)와 시험에 거의 안 나오는 지엽적·희귀 단어는 반드시 배제하고, 적합한 기출 빈출 어휘가 없으면 억지로 채우지 말고 [] 반환. 각 m에도 괄호 부가 설명 없이 핵심 뜻만 간결히 표기.
-- ex: [{en,ko}] 3개 — pm(실무 뜻)이 존재하는 경우, 3개의 예문 중 최소 1개 이상은 반드시 그 실무 뜻의 의미·실무 문맥(금융·보험·우편·행정·법무 등)으로 쓰인 예문과 해석을 포함할 것. 해석(ko)은 평문("~다", "~했다")을 기본으로 하고, 명령문·요청문·대화문(Please/Do not 등)에만 대화체("~주세요", "~하세요") 사용.
+- ex: [{en,ko}] 3개 — 해석(ko)은 평문("~다", "~했다")을 기본으로 하고, 명령문·요청문·대화문(Please/Do not 등)에만 대화체("~주세요", "~하세요") 사용. 특히 실무 뜻(pm)이 1개 이상 존재하는 경우, 3개의 예문 중 최소 1개 이상은 반드시 그 실무 뜻의 의미(예: 계좌, 예금, 보험료, 관할권 등 업무·실무 문맥)로 쓰인 예문과 해석을 포함할 것.
 
 형식:
 {"nt":"none","nm":"","w":"...","p":false,"ph":"/.../","et":"...","m":["..."],"pm":[],"r":{"syn":[],"ant":[],"der":[]},"ex":[{"en":"...","ko":"..."}]}`;
@@ -1487,16 +1487,7 @@
         }
       });
 
-      const chunkSize = 3;
-      const chunks = [];
-      for (let i = 0; i < missing.length; i += chunkSize) {
-        chunks.push(missing.slice(i, i + chunkSize));
-      }
-
-      let doneCount = results.length;
-      if (onProgress) onProgress(doneCount, items.length);
-
-      const batchWordSchema = {
+      const batchObjectSchema = {
         type: 'OBJECT',
         properties: {
           items: {
@@ -1559,24 +1550,32 @@
         required: ['items']
       };
 
-      const concurrency = 3;
+      const chunkSize = 3;
+      const chunks = [];
+      for (let i = 0; i < missing.length; i += chunkSize) {
+        chunks.push(missing.slice(i, i + chunkSize));
+      }
+
+      let doneCount = results.length;
+      if (onProgress) onProgress(doneCount, items.length);
+
+      const concurrency = 4;
       let cursor = 0;
-      let lastBatchErrorMsg = '';
+      let failedWordCount = 0;
+      let firstErrorMsg = '';
 
       async function worker() {
         while (cursor < chunks.length) {
           const chunk = chunks[cursor++];
-          const prompt = `공무원 영어 시험용으로 다음 영단어/숙어 목록을 각각 분석해 {"items":[...]} JSON으로 반환하세요: ${JSON.stringify(chunk)}
+          const prompt = `우체국 계리직·9급 공무원 영어 시험용으로 다음 영단어/숙어 목록을 분석해 {"items":[...]} 형식으로 반환하세요: ${JSON.stringify(chunk)}
 규칙:
-- orig: 입력받은 원본 문자열 그대로
-- nt: 정상="none", 존재하지 않는 단어="invalid", 철자오타="typo", 초중등 기초단어="basic", 지엽·희귀어="obscure"
-- nm: nt가 "none"이 아닐 때만 한국어 안내 1문장 (정상=""), typo면 w에 교정된 올바른 영단어 입력
-- w: 표제어, p: 숙어면 true, ph: IPA 발음기호
-- et: 접두사·어근 형태소 결합이 명확할 때만 "접두사(뜻) + 어근(뜻) → 의미", 아니면 "" (외국어 어원 표기 금지)
-- m: 핵심 뜻 1~3개 (괄호 부가설명 금지)
-- pm: 일반 뜻과 다른 독립 전문·실무 뜻만 (없으면 [])
-- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} 공무원 빈출 어휘 위주 분류별 최대 3개 (없으면 [])
-- ex: [{en,ko}] 예문 3개 (pm에 실무 뜻이 있는 경우, 3개 중 최소 1개 이상은 반드시 해당 실무 뜻의 문맥으로 쓰인 예문·해석을 포함할 것)`;
+- orig: 입력받은 원본 문자열 그대로 표기.
+- nt/nm: 존재하지 않으면 nt="invalid", nm="존재하지 않거나 올바르지 않은 영단어입니다." / 철자 오타면 w를 올바른 철자로 교정하고 nt="typo", nm="오타가 감지되었습니다." / 기초 어휘면 nt="basic", nm="기초 수준의 쉬운 어휘입니다." / 지엽·희귀 어휘면 nt="obscure", nm="공무원 시험 출제 빈도가 매우 낮은 지엽적인 어휘입니다." / 정상 어휘면 nt="none", nm="".
+- w: 표제어, p: 숙어면 true / 단어면 false, ph: IPA 발음기호.
+- et: 접두사·어근·접미사 결합 구조가 명확할 때만 "접두사(뜻) + 어근(뜻) → 의미" 1줄 작성(단일 어근이나 억지 연상·외국어 언급 금지, 없으면 "").
+- m: 공무원 기출 핵심 뜻 1~3개(괄호 부가 설명 금지), pm: 일반 뜻과 구별되는 독립 전문·실무 뜻(중복 표현 금지, 없으면 []).
+- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 공무원 기출 빈출 어휘 우선 분류별 최대 3개(기초·지엽 단어 배제, 없으면 []).
+- ex: [{en,ko}] 3개(평문 기본, 명령·요청만 대화체). 실무 뜻(pm)이 1개 이상 있으면 3개의 예문 중 최소 1개 이상은 반드시 실무 뜻 문맥 예문을 포함.`;
 
           const matchedInChunk = new Set();
 
@@ -1585,8 +1584,8 @@
               contents: [{ role: 'user', parts: [{ text: prompt }] }],
               generationConfig: {
                 responseMimeType: 'application/json',
-                responseSchema: batchWordSchema,
-                maxOutputTokens: 4500
+                responseSchema: batchObjectSchema,
+                maxOutputTokens: 6000
               }
             });
             const rawJson = parseJsonFromGemini(data);
@@ -1669,60 +1668,44 @@
               }
             });
           } catch (e) {
-            if (e?.message) lastBatchErrorMsg = e.message;
+            if (!firstErrorMsg && e?.message) firstErrorMsg = e.message;
           }
 
           const remainingWords = chunk.filter((fw) => !matchedInChunk.has(fw.toLowerCase()));
           if (remainingWords.length > 0) {
-            for (let i = 0; i < remainingWords.length; i++) {
-              const fw = remainingWords[i];
-              try {
-                const singleItem = await analyzeSingleWordAI(fw, assignedCategories);
-                if (singleItem?._invalid) {
-                  results.push({
-                    id: `w-inv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
-                    word: fw,
-                    _origWord: fw,
-                    _invalid: true,
-                    _notice: singleItem._notice
-                  });
-                  continue;
+            await Promise.all(
+              remainingWords.map(async (fw, i) => {
+                try {
+                  const singleItem = await analyzeSingleWordAI(fw, assignedCategories);
+                  if (singleItem?._invalid) {
+                    results.push({
+                      id: `w-inv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+                      word: fw,
+                      _origWord: fw,
+                      _invalid: true,
+                      _notice: singleItem._notice
+                    });
+                    return;
+                  }
+                  if (singleItem) {
+                    const isTypo =
+                      singleItem._notice?.type === 'typo' &&
+                      singleItem.word &&
+                      singleItem.word.toLowerCase() !== fw.toLowerCase();
+                    results.push({
+                      ...singleItem,
+                      word: isTypo ? singleItem.word : fw,
+                      _origWord: fw,
+                      _correctedWord: isTypo ? singleItem.word : undefined
+                    });
+                    return;
+                  }
+                } catch (singleErr) {
+                  if (!firstErrorMsg && singleErr?.message) firstErrorMsg = singleErr.message;
                 }
-                if (singleItem) {
-                  const isTypo =
-                    singleItem._notice?.type === 'typo' &&
-                    singleItem.word &&
-                    singleItem.word.toLowerCase() !== fw.toLowerCase();
-                  results.push({
-                    ...singleItem,
-                    word: isTypo ? singleItem.word : fw,
-                    _origWord: fw,
-                    _correctedWord: isTypo ? singleItem.word : undefined
-                  });
-                  continue;
-                }
-              } catch (singleErr) {
-                if (singleErr?.message) lastBatchErrorMsg = singleErr.message;
-              }
-              const fbItem = normalizeWordItem({
-                id: `w-fb-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
-                word: fw,
-                isPhrase: fw.includes(' '),
-                meanings: ['뜻 분석 필요'],
-                practicalMeanings: [],
-                etymology: '',
-                examples: [],
-                memorized: false,
-                excludeFromTest: false,
-                categories: assignedCategories,
-                createdAt: Date.now() - i * 100
-              });
-              if (fbItem) {
-                fbItem._origWord = fw;
-                fbItem._analysisFailed = true;
-                results.push(fbItem);
-              }
-            }
+                failedWordCount += 1;
+              })
+            );
           }
 
           doneCount = Math.min(items.length, doneCount + chunk.length);
@@ -1734,8 +1717,8 @@
         Array.from({ length: Math.min(concurrency, chunks.length) }, () => worker())
       );
 
-      if (results.length > 0 && results.every((r) => r._analysisFailed)) {
-        throw new Error(lastBatchErrorMsg || 'AI 일괄 분석에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      if (results.length === 0 && failedWordCount > 0) {
+        throw new Error(firstErrorMsg || 'AI 단어 분석에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       }
 
       return results;
@@ -2098,6 +2081,7 @@
       onSave,
       onCancel,
       saveLabel = '저장',
+      isSaving = false,
       showEtymology = true,
       showExamples = false,
       headerTitle = '',
@@ -2112,69 +2096,64 @@
       const [inputMain, setInputMain] = useState('');
       const [inputSub, setInputSub] = useState('');
 
+      const buildUpdatedDraftWithPending = () => {
+        const val = inputMain.trim();
+        if (!openAddType || !val) return draft;
+        if (openAddType === 'meaning') {
+          const next = Array.from(new Set([...(draft.meanings || []), val])).slice(0, 10);
+          return { ...draft, meanings: next };
+        }
+        if (openAddType === 'practical') {
+          const next = Array.from(new Set([...(draft.practicalMeanings || []), val])).slice(0, 10);
+          return { ...draft, practicalMeanings: next };
+        }
+        if (openAddType === 'category') {
+          const next = Array.from(new Set([...(draft.categories || []), val]));
+          return { ...draft, categories: next };
+        }
+        if (openAddType === 'syn' || openAddType === 'ant' || openAddType === 'der') {
+          const prevList = draft.related?.[openAddType] || [];
+          const nextList = [...prevList, { w: val, m: inputSub.trim() }].slice(0, 10);
+          return {
+            ...draft,
+            related: {
+              syn: draft.related?.syn || [],
+              ant: draft.related?.ant || [],
+              der: draft.related?.der || [],
+              [openAddType]: nextList
+            }
+          };
+        }
+        return draft;
+      };
+
       const openAdder = (type) => {
+        if (openAddType && inputMain.trim()) {
+          onChange(buildUpdatedDraftWithPending());
+        }
         setOpenAddType((prev) => (prev === type ? null : type));
         setInputMain('');
         setInputSub('');
       };
 
-      const buildUpdatedDraftWithPending = (currentDraft) => {
-        const val = inputMain.trim();
-        if (!openAddType || !val) return currentDraft;
-        if (openAddType === 'meaning') {
-          return {
-            ...currentDraft,
-            meanings: Array.from(new Set([...(currentDraft.meanings || []), val])).slice(0, 10)
-          };
-        }
-        if (openAddType === 'practical') {
-          return {
-            ...currentDraft,
-            practicalMeanings: Array.from(
-              new Set([...(currentDraft.practicalMeanings || []), val])
-            ).slice(0, 10)
-          };
-        }
-        if (openAddType === 'category') {
-          return {
-            ...currentDraft,
-            categories: Array.from(new Set([...(currentDraft.categories || []), val]))
-          };
-        }
-        if (openAddType === 'syn' || openAddType === 'ant' || openAddType === 'der') {
-          const prevList = currentDraft.related?.[openAddType] || [];
-          return {
-            ...currentDraft,
-            related: {
-              syn: currentDraft.related?.syn || [],
-              ant: currentDraft.related?.ant || [],
-              der: currentDraft.related?.der || [],
-              [openAddType]: [...prevList, { w: val, m: inputSub.trim() }].slice(0, 10)
-            }
-          };
-        }
-        return currentDraft;
-      };
-
       const commitAdd = (type) => {
         const val = inputMain.trim();
         if (!val) return;
-        const nextDraft = buildUpdatedDraftWithPending(draft);
-        onChange(nextDraft);
+        onChange(buildUpdatedDraftWithPending());
         setInputMain('');
         setInputSub('');
         setOpenAddType(null);
       };
 
       const handleSaveClick = () => {
-        const flushedDraft = buildUpdatedDraftWithPending(draft);
-        if (flushedDraft !== draft) {
-          onChange(flushedDraft);
+        const latestDraft = buildUpdatedDraftWithPending();
+        if (latestDraft !== draft) {
+          onChange(latestDraft);
         }
         setInputMain('');
         setInputSub('');
         setOpenAddType(null);
-        onSave(flushedDraft);
+        onSave(latestDraft);
       };
 
       const toggleCategory = (cat) => {
@@ -2227,8 +2206,9 @@
                   <button
                     type="button"
                     onClick={onReanalyze}
-                    disabled={isReanalyzing || !String(draft.word || '').trim()}
-                    className="h-7 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 disabled:opacity-45 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 transition"
+                    disabled={isReanalyzing || isSaving || !String(draft.word || '').trim()}
+                    title="AI로 다시 분석하기"
+                    className="h-7 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 disabled:opacity-45 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 text-[11px] font-extrabold inline-flex items-center gap-1 transition"
                   >
                     <Icon name="refresh-cw" className={`w-3 h-3 ${isReanalyzing ? 'animate-spin' : ''}`} />
                     <span>{isReanalyzing ? '재분석 중...' : '재분석'}</span>
@@ -2238,8 +2218,8 @@
                   <button
                     type="button"
                     onClick={onAiFill}
-                    disabled={isAiFilling || !String(draft.word || '').trim()}
-                    className="h-7 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 disabled:opacity-45 border border-indigo-200/80 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 transition"
+                    disabled={isAiFilling || isSaving || !String(draft.word || '').trim()}
+                    className="h-7 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 disabled:opacity-45 border border-indigo-200/80 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 text-[11px] font-extrabold inline-flex items-center gap-1 transition"
                   >
                     <Icon name="sparkles" className="w-3 h-3" />
                     <span>{isAiFilling ? 'AI 분석 중...' : 'AI로 빈칸 자동 채우기'}</span>
@@ -2328,7 +2308,7 @@
                   value={inputMain}
                   onChange={(e) => setInputMain(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
                       e.preventDefault();
                       commitAdd('meaning');
                     }
@@ -2389,7 +2369,7 @@
                   value={inputMain}
                   onChange={(e) => setInputMain(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
                       e.preventDefault();
                       commitAdd('practical');
                     }
@@ -2509,7 +2489,7 @@
                         value={inputMain}
                         onChange={(e) => setInputMain(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
+                          if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
                             e.preventDefault();
                             commitAdd(relCfg.key);
                           }
@@ -2522,7 +2502,7 @@
                         value={inputSub}
                         onChange={(e) => setInputSub(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
+                          if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
                             e.preventDefault();
                             commitAdd(relCfg.key);
                           }
@@ -2590,7 +2570,7 @@
                   value={inputMain}
                   onChange={(e) => setInputMain(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
                       e.preventDefault();
                       commitAdd('category');
                     }
@@ -2647,17 +2627,18 @@
             <button
               type="button"
               onClick={onCancel}
-              className="h-8 sm:h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-[13px] font-bold transition"
+              disabled={isSaving || isReanalyzing}
+              className="h-8 sm:h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-45 text-slate-700 dark:text-slate-300 text-xs sm:text-[13px] font-bold transition"
             >
               취소
             </button>
             <button
               type="button"
               onClick={handleSaveClick}
-              disabled={!String(draft.word || '').trim()}
+              disabled={isSaving || isReanalyzing || !String(draft.word || '').trim()}
               className="h-8 sm:h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs sm:text-[13px] font-bold transition"
             >
-              {saveLabel}
+              {isSaving ? '확인 중...' : saveLabel}
             </button>
           </div>
         </div>
@@ -3191,9 +3172,9 @@
       const [newWordInput, setNewWordInput] = useState('');
       const [singleUseAI, setSingleUseAI] = useState(() => safeStorageGet(SINGLE_USE_AI_STORAGE_KEY) !== '0');
       const [isAnalyzing, setIsAnalyzing] = useState(false);
-      const [isReanalyzingPending, setIsReanalyzingPending] = useState(false);
+      const [isPendingReanalyzing, setIsPendingReanalyzing] = useState(false);
       const [isPendingAiFilling, setIsPendingAiFilling] = useState(false);
-      const [isManualConfirming, setIsManualConfirming] = useState(false);
+      const [isPendingSaving, setIsPendingSaving] = useState(false);
       const [pendingWord, setPendingWord] = useState(null);
       const [pendingIsManual, setPendingIsManual] = useState(false);
       const [singleWordConfirmModal, setSingleWordConfirmModal] = useState(null);
@@ -3217,6 +3198,7 @@
       const [exampleIdxMap, setExampleIdxMap] = useState({});
       const [editingWordId, setEditingWordId] = useState(null);
       const [inlineEditDraft, setInlineEditDraft] = useState(null);
+      const [isInlineReanalyzing, setIsInlineReanalyzing] = useState(false);
 
       // 다중 선택 & 확인 모달
       const [selectedIds, setSelectedIds] = useState([]);
@@ -3658,9 +3640,14 @@
                   isPhrase: t.isPhrase !== undefined ? t.isPhrase : aiItem.isPhrase,
                   phonetic: t.phonetic || aiItem.phonetic,
                   etymology: t.etymology || aiItem.etymology,
-                  meanings: t.meanings.length > 0 ? t.meanings : aiItem.meanings,
+                  meanings:
+                    t.meanings.length > 0
+                      ? Array.from(new Set([...t.meanings, ...(aiItem.meanings || [])]))
+                      : aiItem.meanings,
                   practicalMeanings:
-                    t.practicalMeanings.length > 0 ? t.practicalMeanings : aiItem.practicalMeanings,
+                    t.practicalMeanings.length > 0
+                      ? Array.from(new Set([...t.practicalMeanings, ...(aiItem.practicalMeanings || [])]))
+                      : aiItem.practicalMeanings,
                   related: aiItem.related,
                   examples: aiItem.examples,
                   memorized: t.memorized !== undefined ? t.memorized : false,
@@ -3940,9 +3927,9 @@
         }
       };
 
-      // AI 분석 미리보기에서 결과가 마음에 들지 않을 때 캐시 무시 후 재분석
+      // AI 분석 미리보기에서 [재분석] 클릭 (캐시 무시 + 기존 태그 유지)
       const handleReanalyzePendingWord = async () => {
-        if (!pendingWord || isReanalyzingPending || isAnalyzing) return;
+        if (!pendingWord || isPendingReanalyzing) return;
         if (!requireLogin('AI 단어 재분석')) return;
         const targetWord = String(pendingWord.word || '').trim();
         const validationErr = validateSingleWordInputText(targetWord);
@@ -3950,8 +3937,10 @@
           showToast(validationErr, 'error');
           return;
         }
-        const preservedCats = Array.isArray(pendingWord.categories) ? [...pendingWord.categories] : [];
-        setIsReanalyzingPending(true);
+        const preservedCats = Array.isArray(pendingWord.categories)
+          ? [...pendingWord.categories]
+          : [];
+        setIsPendingReanalyzing(true);
         try {
           const reanalyzed = await analyzeSingleWordAI(targetWord, preservedCats, true);
           if (reanalyzed?._invalid) {
@@ -3961,15 +3950,19 @@
             );
             return;
           }
-          setPendingWord({
-            ...reanalyzed,
-            categories: preservedCats
-          });
-          showToast(`'${reanalyzed.word}' 단어를 다시 분석했습니다.`);
+          setPendingWord(reanalyzed);
+          if (reanalyzed?._notice?.message) {
+            showToast(
+              reanalyzed._notice.message,
+              reanalyzed._notice.type === 'typo' ? 'error' : 'info'
+            );
+          } else {
+            showToast(`'${reanalyzed.word}' 단어를 다시 분석했습니다.`);
+          }
         } catch (err) {
           showToast(err?.message || 'AI 재분석 중 오류가 발생했습니다.', 'error');
         } finally {
-          setIsReanalyzingPending(false);
+          setIsPendingReanalyzing(false);
         }
       };
 
@@ -4022,7 +4015,7 @@
         }
         const chosen =
           choice === 'fix' ? singleWordConfirmModal.fixedItem : singleWordConfirmModal.rawItem;
-        const fromManualDirect = Boolean(singleWordConfirmModal.fromManualDirect);
+        const isManualConfirm = Boolean(singleWordConfirmModal.isManualConfirm);
         setSingleWordConfirmModal(null);
         if (!chosen) return;
         const dup = words.find(
@@ -4033,7 +4026,7 @@
           showToast(`'${dup.word}'은(는) 이미 등록된 단어입니다.`);
           return;
         }
-        if (fromManualDirect) {
+        if (isManualConfirm) {
           finalizePendingWordRegistration(chosen);
           return;
         }
@@ -4081,13 +4074,13 @@
         showToast(`'${finalItem.word}' 등록 완료`);
       };
 
-      // 미리보기/직접 작성 확인 후 단어장에 최종 등록 (직접 작성 시 기초·지엽·오타 단어 감지 알림 적용)
+      // 미리보기/직접 작성 확인 후 단어장에 최종 등록 (직접 작성 시 기초·오타·지엽 단어 감지 알림 포함)
       const handleConfirmPendingWord = async (latestDraftArg) => {
         const activeDraft =
           latestDraftArg && typeof latestDraftArg === 'object' && 'word' in latestDraftArg
             ? latestDraftArg
             : pendingWord;
-        if (!activeDraft || !String(activeDraft.word || '').trim() || isManualConfirming) return;
+        if (!activeDraft || !String(activeDraft.word || '').trim() || isPendingSaving) return;
         if (!requireLogin('단어 등록 및 저장')) return;
 
         const cleanWord = String(activeDraft.word).trim();
@@ -4097,67 +4090,79 @@
           return;
         }
 
-        if (!pendingIsManual) {
-          finalizePendingWordRegistration(activeDraft);
-          return;
-        }
-
-        const validationErr = validateSingleWordInputText(cleanWord);
-        if (validationErr) {
-          showToast(validationErr, 'error');
-          return;
-        }
-
-        setIsManualConfirming(true);
-        try {
-          const analyzed = await analyzeSingleWordAI(cleanWord);
-          if (analyzed?._invalid) {
-            showToast(
-              analyzed._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
-              'error'
-            );
+        if (pendingIsManual) {
+          const validationErr = validateSingleWordInputText(cleanWord);
+          if (validationErr) {
+            showToast(validationErr, 'error');
             return;
           }
 
-          const noticeType = analyzed?._notice?.type;
-          if (noticeType && noticeType !== 'none') {
-            const origWordText = analyzed._origWord || cleanWord;
-            const correctedWordText =
-              noticeType === 'typo' &&
-              analyzed._correctedWord &&
-              analyzed._correctedWord.toLowerCase() !== origWordText.toLowerCase()
-                ? analyzed._correctedWord
-                : '';
-            const mergedFixed = mergeUserAndAIDraft(
-              { ...activeDraft, word: correctedWordText || origWordText },
-              analyzed
-            );
-            const mergedRaw = mergeUserAndAIDraft(
-              { ...activeDraft, word: origWordText },
-              analyzed
-            );
-            setSingleWordConfirmModal({
-              noticeType,
-              noticeMessage: analyzed._notice.message,
-              origWord: origWordText,
-              correctedWord: correctedWordText,
-              fixedItem: mergedFixed,
-              rawItem: mergedRaw,
-              fromManualDirect: true
-            });
-            return;
-          }
+          setIsPendingSaving(true);
+          try {
+            const checkRes = await analyzeSingleWordAI(cleanWord);
+            if (checkRes?._invalid) {
+              showToast(
+                checkRes._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
+                'error'
+              );
+              return;
+            }
+            const noticeType = checkRes?._notice?.type;
+            if (noticeType && noticeType !== 'none') {
+              const userEnteredMeanings = Array.from(
+                new Set(
+                  (activeDraft.meanings || [])
+                    .map((m) => String(m || '').trim())
+                    .filter((m) => Boolean(m) && m !== '뜻 미입력')
+                )
+              );
+              const correctedWordText =
+                noticeType === 'typo' &&
+                checkRes._correctedWord &&
+                checkRes._correctedWord.toLowerCase() !== cleanWord.toLowerCase()
+                  ? checkRes._correctedWord
+                  : '';
 
-          const mergedNormal = mergeUserAndAIDraft(activeDraft, analyzed);
-          finalizePendingWordRegistration(mergedNormal);
-        } catch (err) {
-          finalizePendingWordRegistration(activeDraft);
-        } finally {
-          setIsManualConfirming(false);
+              const rawManualItem = normalizeWordItem({
+                ...activeDraft,
+                word: cleanWord,
+                meanings:
+                  userEnteredMeanings.length > 0
+                    ? userEnteredMeanings
+                    : checkRes.meanings || ['뜻 미입력']
+              });
+              const fixedManualItem = normalizeWordItem({
+                ...activeDraft,
+                word: correctedWordText || cleanWord,
+                isPhrase: correctedWordText ? correctedWordText.includes(' ') : activeDraft.isPhrase,
+                meanings:
+                  userEnteredMeanings.length > 0
+                    ? userEnteredMeanings
+                    : checkRes.meanings || ['뜻 미입력']
+              });
+
+              setSingleWordConfirmModal({
+                isManualConfirm: true,
+                noticeType,
+                noticeMessage: checkRes._notice.message,
+                origWord: cleanWord,
+                correctedWord: correctedWordText,
+                fixedItem: fixedManualItem || rawManualItem,
+                rawItem: rawManualItem || activeDraft
+              });
+              return;
+            }
+          } catch (err) {
+            // 네트워크/할당량 지연 시에도 직접 입력한 단어 등록은 정상 진행
+          } finally {
+            setIsPendingSaving(false);
+          }
         }
+
+        finalizePendingWordRegistration(activeDraft);
       };
 
-      // 단어 카드 인라인 수정 시작 / 저장 (Google 로그인 필수)
+      // 단어 카드 인라인 수정 시작 / 재분석 / 저장 (Google 로그인 필수)
       const startInlineEdit = (w) => {
         if (!requireLogin('단어 정보 수정')) return;
         setExpandedId(w.id);
@@ -4178,6 +4183,62 @@
           },
           examples: [...(w.examples || [])]
         });
+      };
+
+      const handleReanalyzeInlineEdit = async () => {
+        if (!editingWordId || !inlineEditDraft || isInlineReanalyzing) return;
+        if (!requireLogin('AI 단어 재분석')) return;
+        const targetWord = String(inlineEditDraft.word || '').trim();
+        const validationErr = validateSingleWordInputText(targetWord);
+        if (validationErr) {
+          showToast(validationErr, 'error');
+          return;
+        }
+        const preservedCats = Array.isArray(inlineEditDraft.categories)
+          ? [...inlineEditDraft.categories]
+          : [];
+        setIsInlineReanalyzing(true);
+        try {
+          const reanalyzed = await analyzeSingleWordAI(targetWord, preservedCats, true);
+          if (reanalyzed?._invalid) {
+            showToast(
+              reanalyzed._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
+              'error'
+            );
+            return;
+          }
+          setInlineEditDraft((prev) => {
+            if (!prev) return null;
+            return {
+              ...prev,
+              word: reanalyzed.word || targetWord,
+              isPhrase: Boolean(reanalyzed.isPhrase),
+              phonetic: reanalyzed.phonetic || '',
+              etymology: reanalyzed.etymology || '',
+              meanings: [...(reanalyzed.meanings || [])],
+              practicalMeanings: [...(reanalyzed.practicalMeanings || [])],
+              categories: preservedCats,
+              related: {
+                syn: [...(reanalyzed.related?.syn || [])],
+                ant: [...(reanalyzed.related?.ant || [])],
+                der: [...(reanalyzed.related?.der || [])]
+              },
+              examples: [...(reanalyzed.examples || [])]
+            };
+          });
+          if (reanalyzed?._notice?.message) {
+            showToast(
+              reanalyzed._notice.message,
+              reanalyzed._notice.type === 'typo' ? 'error' : 'info'
+            );
+          } else {
+            showToast(`'${reanalyzed.word || targetWord}' 단어를 다시 분석했습니다. 확인 후 저장해 주세요.`);
+          }
+        } catch (err) {
+          showToast(err?.message || 'AI 재분석 중 오류가 발생했습니다.', 'error');
+        } finally {
+          setIsInlineReanalyzing(false);
+        }
       };
 
       const saveInlineEdit = (latestDraftArg) => {
@@ -4218,7 +4279,8 @@
                     syn: activeDraft.related?.syn || [],
                     ant: activeDraft.related?.ant || [],
                     der: activeDraft.related?.der || []
-                  }
+                  },
+                  examples: Array.isArray(activeDraft.examples) ? activeDraft.examples : w.examples || []
                 }
               : w
           )
@@ -5471,6 +5533,11 @@
         return sortedTestCategories.filter((c) => c.toLowerCase().includes(q));
       }, [sortedTestCategories, isTestTagExpanded, testTagSearch]);
 
+      const bulkPct =
+        bulkProgress.total > 0
+          ? Math.min(100, Math.round((bulkProgress.done / bulkProgress.total) * 100))
+          : 0;
+
       return (
         <div className="h-[100dvh] overflow-hidden flex flex-col">
           {/* 토스트 메시지 (하단 중앙 고시인성 배지) */}
@@ -5647,7 +5714,7 @@
             </div>
           </header>
 
-          {/* 설정 모달 */}
+          {/* 설정 모달 (하위 모달 닫기 시에도 설정창 유지) */}
           {isSettingsOpen && (
             <div
               onClick={() => setIsSettingsOpen(false)}
@@ -5847,6 +5914,7 @@
                 <button
                   type="button"
                   onClick={() => {
+                    setIsSettingsOpen(false);
                     showToast('최신 버전으로 새로고침합니다...');
                     setTimeout(() => {
                       if (typeof window.__JEBI_FORCE_UPDATE__ === 'function') {
@@ -5898,7 +5966,7 @@
                 </button>
 
                 <div className="pt-1 text-center text-[11px] text-slate-400 dark:text-slate-500 font-medium select-none">
-                  앱 버전 v2026.12.12.19
+                  앱 버전 v2026.12.12.20
                 </div>
               </div>
             </div>
@@ -6328,7 +6396,7 @@
                         AI 자동 분석 사용
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        빈 뜻·어원·예문 자동 보완
+                        빈 뜻·어원·유의어·예문 자동 보완
                       </p>
                       <p
                         className={`text-[11px] font-semibold ${
@@ -6406,7 +6474,7 @@
                               </span>
                               <span className="text-slate-600 dark:text-slate-300 truncate">
                                 {item.meanings.length > 0
-                                  ? item.meanings.join(', ')
+                                  ? `${item.meanings.join(', ')}${bulkUseAI ? ' (+AI 보완)' : ''}`
                                   : bulkUseAI
                                   ? 'AI 분석 예정'
                                   : '뜻 미입력'}
@@ -6441,40 +6509,36 @@
                   </p>
                 )}
 
-                {isBulkAnalyzing && (() => {
-                  const pct =
-                    bulkProgress.total > 0
-                      ? Math.min(100, Math.round((bulkProgress.done / bulkProgress.total) * 100))
-                      : 0;
-                  return (
-                    <div className="p-3 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 space-y-2 animate-fade-in">
-                      <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-3.5 h-3.5 rounded-full border-2 border-indigo-600 dark:border-indigo-400 border-t-transparent animate-spin shrink-0" />
-                          <span className="truncate">
-                            AI가 뜻·어원·유의어·예문을 분석하는 중입니다...
-                          </span>
-                        </div>
-                        <span className="tabular-nums shrink-0">
-                          {bulkProgress.done} / {bulkProgress.total}개 ({pct}%)
+                {isBulkAnalyzing && (
+                  <div className="p-3 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 space-y-2 animate-fade-in">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 font-extrabold text-indigo-700 dark:text-indigo-300 min-w-0">
+                        <Icon name="refresh-cw" className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        <span className="truncate">
+                          {bulkUseAI
+                            ? 'AI가 뜻·어원·유의어·예문을 분석하는 중입니다...'
+                            : '단어장을 일괄 등록하는 중입니다...'}
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-indigo-200/70 dark:bg-indigo-900/80 overflow-hidden">
-                        <div
-                          style={{ width: `${Math.max(6, pct)}%` }}
-                          className="h-full rounded-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300"
-                        />
-                      </div>
+                      <span className="font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums shrink-0">
+                        {bulkProgress.done} / {bulkProgress.total} ({bulkPct}%)
+                      </span>
                     </div>
-                  );
-                })()}
+                    <div className="w-full h-2 rounded-full bg-indigo-100 dark:bg-indigo-900/70 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300"
+                        style={{ width: `${Math.max(6, bulkPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex justify-end gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={closeBulkModal}
                     disabled={isBulkAnalyzing}
-                    className="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold"
+                    className="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-45 text-slate-700 dark:text-slate-300 text-xs font-bold"
                   >
                     취소
                   </button>
@@ -6484,10 +6548,8 @@
                     disabled={isBulkAnalyzing || bulkPreviewItems.length === 0 || bulkOverLimit}
                     className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-bold inline-flex items-center gap-1.5"
                   >
-                    {isBulkAnalyzing && (
-                      <span className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    )}
-                    <span>{isBulkAnalyzing ? 'AI 분석 진행 중...' : '일괄 등록'}</span>
+                    {isBulkAnalyzing && <Icon name="refresh-cw" className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isBulkAnalyzing ? `분석 중 (${bulkPct}%)` : '일괄 등록'}</span>
                   </button>
                 </div>
               </div>
@@ -6527,7 +6589,8 @@
                   </p>
                   {(singleWordConfirmModal.fixedItem?.meanings || []).length > 0 && (
                     <p className="pt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                      분석 뜻: {singleWordConfirmModal.fixedItem.meanings.join(', ')}
+                      {singleWordConfirmModal.isManualConfirm ? '입력 뜻' : '분석 뜻'}:{' '}
+                      {singleWordConfirmModal.fixedItem.meanings.join(', ')}
                     </p>
                   )}
                 </div>
@@ -6560,6 +6623,8 @@
                   >
                     {singleWordConfirmModal.correctedWord
                       ? `'${singleWordConfirmModal.correctedWord}'(으)로 진행`
+                      : singleWordConfirmModal.isManualConfirm
+                      ? '그래도 등록'
                       : '계속 진행'}
                   </button>
                 </div>
@@ -7057,7 +7122,7 @@
                 setIsCloudModalOpen(false);
                 setLoginPromptReason('');
               }}
-              className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-3"
+              className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-3"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -7313,7 +7378,7 @@
           {categoryDeleteConfirm && (
             <div
               onClick={() => setCategoryDeleteConfirm(null)}
-              className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3"
+              className="fixed inset-0 z-[60] bg-slate-950/60 flex items-center justify-center p-3"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -7648,13 +7713,8 @@
                           setPendingWord(null);
                           setPendingIsManual(false);
                         }}
-                        saveLabel={
-                          !fbUser
-                            ? '로그인 후 등록'
-                            : isManualConfirming
-                            ? '단어 확인 중...'
-                            : '등록'
-                        }
+                        saveLabel={fbUser ? '등록' : '로그인 후 등록'}
+                        isSaving={isPendingSaving}
                         showEtymology={pendingIsManual}
                         showExamples={false}
                         headerTitle={pendingIsManual ? '단어 직접 작성' : '단어 미리보기'}
@@ -7663,7 +7723,7 @@
                         onAiFill={pendingIsManual ? handleFillPendingWithAI : null}
                         isAiFilling={isPendingAiFilling}
                         onReanalyze={!pendingIsManual ? handleReanalyzePendingWord : null}
-                        isReanalyzing={isReanalyzingPending}
+                        isReanalyzing={isPendingReanalyzing}
                       />
                     </div>
                   )}
@@ -8140,7 +8200,10 @@
                                     saveLabel="저장"
                                     showEtymology={true}
                                     showExamples={false}
+                                    headerTitle="단어 수정"
                                     availableCategories={customCategories}
+                                    onReanalyze={handleReanalyzeInlineEdit}
+                                    isReanalyzing={isInlineReanalyzing}
                                   />
                                 ) : (
                                   <>
