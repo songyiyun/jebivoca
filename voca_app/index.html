@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#4f46e5" />
-  <meta name="jebi-app-version" content="2026.12.12.7" />
+  <meta name="jebi-app-version" content="2026.12.12.9" />
   <title>제비단어 - JebiVoca</title>
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
   <script>
@@ -136,6 +136,16 @@
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
     }
+    body {
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+    .jebi-safe-header {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .jebi-safe-footer {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+    }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
@@ -174,7 +184,7 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.7';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.9';
 
       async function clearCachesAndReload() {
         try {
@@ -327,6 +337,33 @@
     const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
     const FIREBASE_APP_ID = 'gong-voca-gaeri';
     const WORDS_PER_CLOUD_CHUNK = 300;
+    const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const GDRIVE_TOKEN_STORAGE_KEY = 'gong_voca_gaeri_gdrive_token_v1';
+
+    function getStoredDriveAccessToken() {
+      try {
+        const raw = sessionStorage.getItem(GDRIVE_TOKEN_STORAGE_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        if (parsed?.token && Number(parsed.expiresAt) > Date.now() + 30000) {
+          return String(parsed.token);
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function setStoredDriveAccessToken(token) {
+      try {
+        if (!token) {
+          sessionStorage.removeItem(GDRIVE_TOKEN_STORAGE_KEY);
+          return;
+        }
+        sessionStorage.setItem(
+          GDRIVE_TOKEN_STORAGE_KEY,
+          JSON.stringify({ token, expiresAt: Date.now() + 50 * 60 * 1000 })
+        );
+      } catch (e) {}
+    }
 
     function validateSingleWordInputText(rawText) {
       const text = String(rawText || '').replace(/\s+/g, ' ').trim();
@@ -2516,6 +2553,10 @@
 
       useEffect(() => {
         document.documentElement.classList.toggle('dark', isDark);
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+          themeMeta.setAttribute('content', isDark ? '#0f172a' : '#ffffff');
+        }
       }, [isDark]);
 
       const [fontScalePct, setFontScalePct] = useState(() => {
@@ -2732,6 +2773,10 @@
                 .getRedirectResult(auth)
                 .then((res) => {
                   if (res && res.user) {
+                    const cred = authMod.GoogleAuthProvider.credentialFromResult(res);
+                    if (cred?.accessToken) {
+                      setStoredDriveAccessToken(cred.accessToken);
+                    }
                     setIsCloudModalOpen(false);
                     setLoginPromptReason('');
                     showToast('Google 계정으로 로그인되었습니다.');
@@ -2883,7 +2928,6 @@
             const localBaseUpdatedAt = Number(safeStorageGet(LOCAL_UPDATED_AT_KEY)) || 0;
 
             if (remoteUpdatedAt > localBaseUpdatedAt + 2000) {
-              // 다른 기기에서 더 최신 변경이 있었다면 먼저 병합해 데이터 유실 방지
               const remoteLoaded = await loadUserVocabFromCloud(db, fsMod, fbUser.uid);
               const mergedMap = new Map(remoteLoaded.words.map((w) => [w.id, w]));
               words.forEach((localW) => {
@@ -2942,6 +2986,7 @@
         }
         const { auth, authMod } = window.__JEBI_FB__;
         const provider = new authMod.GoogleAuthProvider();
+        provider.addScope(GOOGLE_DRIVE_SCOPE);
         provider.setCustomParameters({ prompt: 'select_account' });
         try {
           await authMod.setPersistence(
@@ -2955,7 +3000,11 @@
             safeStorageSet(AUTH_KEEP_MODE_KEY, 'session');
             safeStorageSet(AUTH_KEEP_UNTIL_KEY, '');
           }
-          await authMod.signInWithPopup(auth, provider);
+          const result = await authMod.signInWithPopup(auth, provider);
+          const cred = authMod.GoogleAuthProvider.credentialFromResult(result);
+          if (cred?.accessToken) {
+            setStoredDriveAccessToken(cred.accessToken);
+          }
           setIsCloudModalOpen(false);
           setLoginPromptReason('');
           showToast(
@@ -2993,6 +3042,7 @@
           safeStorageRemove(WORDS_STORAGE_KEY);
           safeStorageRemove(CUSTOM_CATS_STORAGE_KEY);
           safeStorageRemove(LOCAL_UPDATED_AT_KEY);
+          setStoredDriveAccessToken('');
           await authMod.signOut(auth);
 
           setIsCloudModalOpen(false);
@@ -3048,6 +3098,8 @@
       const [isSettingsOpen, setIsSettingsOpen] = useState(false);
       const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
       const [backupRestorePending, setBackupRestorePending] = useState(null);
+      const [isDriveBusy, setIsDriveBusy] = useState(false);
+      const [driveBackupFiles, setDriveBackupFiles] = useState(null);
       const fullBackupInputRef = useRef(null);
       const [isCategoryManageOpen, setIsCategoryManageOpen] = useState(false);
       const [newManageTagInput, setNewManageTagInput] = useState('');
@@ -4236,17 +4288,213 @@
         showToast('엑셀(CSV) 파일로 저장했습니다.');
       };
 
-      // 전체 데이터 원본 백업 (어원·연관어·예문·태그·학습상태 전체 보존)
+      // 전체 데이터 원본 백업 객체 생성
+      const buildFullBackupPayload = () => ({
+        app: 'JebiVoca',
+        formatVersion: 1,
+        exportedAt: new Date().toISOString(),
+        totalWords: words.length,
+        customCategories,
+        words
+      });
+
+      // Google Drive OAuth 액세스 토큰 확보 (기존 유효 토큰 우선, 만료 시 Google Drive 권한 팝업)
+      const ensureGoogleDriveToken = async (forceRefresh = false) => {
+        if (!forceRefresh) {
+          const cachedToken = getStoredDriveAccessToken();
+          if (cachedToken) return cachedToken;
+        }
+        if (!window.__JEBI_FB__) {
+          throw new Error('Firebase 인증 모듈이 아직 준비되지 않았습니다.');
+        }
+        const { auth, authMod } = window.__JEBI_FB__;
+        const provider = new authMod.GoogleAuthProvider();
+        provider.addScope(GOOGLE_DRIVE_SCOPE);
+        if (fbUser?.email) {
+          provider.setCustomParameters({ login_hint: fbUser.email });
+        }
+        const result = auth.currentUser
+          ? await authMod.reauthenticateWithPopup(auth.currentUser, provider)
+          : await authMod.signInWithPopup(auth, provider);
+        const cred = authMod.GoogleAuthProvider.credentialFromResult(result);
+        const token = cred?.accessToken || '';
+        if (!token) {
+          throw new Error('Google Drive 접근 권한을 받지 못했습니다.');
+        }
+        setStoredDriveAccessToken(token);
+        return token;
+      };
+
+      // Google Drive에 JSON 전체 백업 업로드
+      const handleBackupToGoogleDrive = async () => {
+        if (!requireLogin('Google Drive 백업')) return;
+        if (isDriveBusy) return;
+        setIsDriveBusy(true);
+        try {
+          let token = await ensureGoogleDriveToken(false);
+          const payload = buildFullBackupPayload();
+          const fileName = `제비단어_전체백업_${new Date().toISOString().slice(0, 10)}.json`;
+          const metadata = {
+            name: fileName,
+            mimeType: 'application/json',
+            description: `제비단어 전체 데이터 백업 (${words.length}단어)`
+          };
+          const boundary = 'jebi_drive_boundary_' + Date.now();
+          const multipartBody =
+            `--${boundary}\r\n` +
+            'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+            JSON.stringify(metadata) +
+            `\r\n--${boundary}\r\n` +
+            'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+            JSON.stringify(payload, null, 2) +
+            `\r\n--${boundary}--`;
+
+          let uploadRes = await fetch(
+            'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': `multipart/related; boundary=${boundary}`
+              },
+              body: multipartBody
+            }
+          );
+
+          if (uploadRes.status === 401) {
+            setStoredDriveAccessToken('');
+            token = await ensureGoogleDriveToken(true);
+            uploadRes = await fetch(
+              'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime',
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': `multipart/related; boundary=${boundary}`
+                },
+                body: multipartBody
+              }
+            );
+          }
+
+          const uploadData = await uploadRes.json().catch(() => ({}));
+          if (!uploadRes.ok) {
+            const apiMsg = uploadData?.error?.message || '';
+            if (uploadRes.status === 403 && apiMsg.toLowerCase().includes('drive')) {
+              throw new Error('Google Cloud 콘솔에서 Google Drive API 사용 설정이 필요합니다.');
+            }
+            throw new Error(apiMsg || `Google Drive 업로드 실패 (${uploadRes.status})`);
+          }
+
+          showToast(`Google Drive에 '${fileName}' (${words.length}단어) 저장 완료!`);
+          if (driveBackupFiles) {
+            handleListGoogleDriveBackups(true);
+          }
+        } catch (err) {
+          const code = String(err?.code || '');
+          if (!code.includes('popup-closed-by-user')) {
+            showToast(err?.message || 'Google Drive 백업 중 오류가 발생했습니다.', 'error');
+          }
+        } finally {
+          setIsDriveBusy(false);
+        }
+      };
+
+      // Google Drive에서 제비단어 JSON 백업 목록 조회
+      const handleListGoogleDriveBackups = async (silent = false) => {
+        if (!requireLogin('Google Drive 백업 불러오기')) return;
+        if (isDriveBusy && !silent) return;
+        if (!silent) setIsDriveBusy(true);
+        try {
+          let token = await ensureGoogleDriveToken(false);
+          const q = encodeURIComponent(
+            "name contains '제비단어_전체백업' and mimeType = 'application/json' and trashed = false"
+          );
+          const fields = encodeURIComponent('files(id,name,modifiedTime,size)');
+          const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=15&fields=${fields}`;
+
+          let listRes = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (listRes.status === 401) {
+            setStoredDriveAccessToken('');
+            token = await ensureGoogleDriveToken(true);
+            listRes = await fetch(url, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+          }
+
+          const listData = await listRes.json().catch(() => ({}));
+          if (!listRes.ok) {
+            throw new Error(listData?.error?.message || 'Google Drive 목록 조회 실패');
+          }
+          const files = Array.isArray(listData.files) ? listData.files : [];
+          setDriveBackupFiles(files);
+          if (!silent && files.length === 0) {
+            showToast('Google Drive에 저장된 제비단어 JSON 백업 파일이 없습니다.');
+          }
+        } catch (err) {
+          const code = String(err?.code || '');
+          if (!silent && !code.includes('popup-closed-by-user')) {
+            showToast(err?.message || 'Google Drive 목록을 불러오지 못했습니다.', 'error');
+          }
+        } finally {
+          if (!silent) setIsDriveBusy(false);
+        }
+      };
+
+      // Google Drive에서 선택한 JSON 백업 파일 다운로드 및 복원 준비
+      const handleSelectGoogleDriveBackupFile = async (fileMeta) => {
+        if (!fileMeta?.id || isDriveBusy) return;
+        setIsDriveBusy(true);
+        try {
+          let token = await ensureGoogleDriveToken(false);
+          const dlUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+            fileMeta.id
+          )}?alt=media`;
+          let dlRes = await fetch(dlUrl, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (dlRes.status === 401) {
+            setStoredDriveAccessToken('');
+            token = await ensureGoogleDriveToken(true);
+            dlRes = await fetch(dlUrl, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+          }
+          if (!dlRes.ok) {
+            throw new Error('백업 파일을 다운로드하지 못했습니다.');
+          }
+          const raw = await dlRes.json();
+          const rawList = Array.isArray(raw) ? raw : Array.isArray(raw?.words) ? raw.words : null;
+          if (!rawList) {
+            throw new Error('올바른 제비단어 전체 백업 파일이 아닙니다.');
+          }
+          const normalizedWords = rawList.map(normalizeWordItem).filter(Boolean);
+          if (normalizedWords.length === 0) {
+            throw new Error('백업 파일에 복원할 단어가 없습니다.');
+          }
+          const restoredCats = Array.isArray(raw?.customCategories)
+            ? raw.customCategories.map((c) => String(c).trim()).filter(Boolean)
+            : [];
+          const allCatsFromWords = normalizedWords.flatMap((w) => w.categories || []);
+          setBackupRestorePending({
+            source: 'Google Drive',
+            fileName: fileMeta.name,
+            words: normalizedWords,
+            customCategories: Array.from(new Set([...restoredCats, ...allCatsFromWords]))
+          });
+        } catch (err) {
+          showToast(err?.message || 'Google Drive 백업 파일을 읽는 중 오류가 발생했습니다.', 'error');
+        } finally {
+          setIsDriveBusy(false);
+        }
+      };
+
+      // 기기 내 파일로 JSON 전체 백업 저장
       const handleExportFullBackup = () => {
         if (!requireLogin('전체 데이터 백업')) return;
-        const backupPayload = {
-          app: 'JebiVoca',
-          formatVersion: 1,
-          exportedAt: new Date().toISOString(),
-          totalWords: words.length,
-          customCategories,
-          words
-        };
+        const backupPayload = buildFullBackupPayload();
         const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
           type: 'application/json;charset=utf-8;'
         });
@@ -4256,7 +4504,7 @@
         a.download = `제비단어_전체백업_${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast(`전체 백업 파일(${words.length}단어)을 저장했습니다.`);
+        showToast(`전체 백업 JSON 파일(${words.length}단어)을 기기에 저장했습니다.`);
       };
 
       const handleFullBackupFileSelect = (e) => {
@@ -4268,7 +4516,7 @@
             const raw = JSON.parse(String(ev.target?.result || '{}'));
             const rawList = Array.isArray(raw) ? raw : Array.isArray(raw?.words) ? raw.words : null;
             if (!rawList) {
-              showToast('올바른 제비단어 전체 백업 파일이 아닙니다.', 'error');
+              showToast('올바른 제비단어 전체 백업(JSON) 파일이 아닙니다.', 'error');
               return;
             }
             const normalizedWords = rawList.map(normalizeWordItem).filter(Boolean);
@@ -4281,12 +4529,13 @@
               : [];
             const allCatsFromWords = normalizedWords.flatMap((w) => w.categories || []);
             setBackupRestorePending({
+              source: '기기 파일',
               fileName: file.name,
               words: normalizedWords,
               customCategories: Array.from(new Set([...restoredCats, ...allCatsFromWords]))
             });
           } catch (parseErr) {
-            showToast('백업 파일을 읽을 수 없습니다. 파일 형식을 확인해 주세요.', 'error');
+            showToast('백업 파일을 읽을 수 없습니다. JSON 파일 형식을 확인해 주세요.', 'error');
           }
         };
         reader.onerror = () => {
@@ -4306,6 +4555,7 @@
           setWords(incomingWords);
           setCustomCategories(incomingCats);
           setBackupRestorePending(null);
+          setDriveBackupFiles(null);
           setIsBackupModalOpen(false);
           setCurrentPage(1);
           showToast(`백업 파일의 ${incomingWords.length}개 단어로 복원했습니다.`);
@@ -4318,6 +4568,7 @@
         setWords((prev) => [...newOnly, ...prev]);
         setCustomCategories((prev) => Array.from(new Set([...prev, ...incomingCats])));
         setBackupRestorePending(null);
+        setDriveBackupFiles(null);
         setIsBackupModalOpen(false);
         setCurrentPage(1);
         showToast(
@@ -4928,8 +5179,8 @@
           body: '학습 탭에서 범위와 태그를 골라 암기 점검을 진행합니다. 키보드 사용 시 Space/↓(뜻 확인), ←/X(미암기), →/O(암기), ↑(이전), D(상세 보기) 단축키를 지원합니다.'
         },
         {
-          title: '5. PDF 출력 · 백업 및 복원 · 화면 설정',
-          body: '설정에서 단어장·시험지 PDF 출력, 전체 데이터 백업·복원 및 엑셀(CSV) 저장, 다크 모드 전환, 글씨 크기(85%~125%) 조절 및 앱 최신 버전 업데이트를 할 수 있습니다.'
+          title: '5. PDF 출력 · Google Drive 백업 · 화면 설정',
+          body: '설정에서 단어장·시험지 PDF 출력, Google Drive 및 기기 JSON 전체 백업·복원, 엑셀(CSV) 내보내기, 다크 모드 전환, 글씨 크기(85%~125%) 조절을 이용할 수 있습니다.'
         }
       ];
 
@@ -4992,8 +5243,8 @@
             </div>
           )}
 
-          {/* 상단 헤더 */}
-          <header className="shrink-0 z-30 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800/80">
+          {/* 상단 헤더 (아이폰 Dynamic Island·노치 안전 영역 대응, 불필요한 상단 블러 제거) */}
+          <header className="jebi-safe-header shrink-0 z-30 bg-white dark:bg-[#0f172a] border-b border-slate-200/80 dark:border-slate-800/80">
             {inAppBrowserName && showInAppBanner && (
               <div className="bg-amber-50 dark:bg-amber-950/85 border-b border-amber-200 dark:border-amber-800/70 px-3 py-2">
                 <div className="max-w-3xl mx-auto flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-amber-900 dark:text-amber-200">
@@ -5248,6 +5499,7 @@
                     setIsSettingsOpen(false);
                     if (!requireLogin('백업 및 복원')) return;
                     setBackupRestorePending(null);
+                    setDriveBackupFiles(null);
                     setIsBackupModalOpen(true);
                   }}
                   className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-left transition"
@@ -5258,10 +5510,10 @@
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                        백업 및 복원
+                        단어장 백업 및 복원
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        전체 데이터 저장·복원 및 엑셀(CSV) 내보내기
+                        Google Drive JSON 전체 백업·복원 및 CSV 내보내기
                       </p>
                     </div>
                   </div>
@@ -5403,18 +5655,20 @@
             </div>
           )}
 
-          {/* 백업 및 복원 모달 (일반 사용자 친화적 안내) */}
+          {/* 백업 및 복원 모달 (Google Drive JSON 연동 + JSON vs CSV 차이 비교 안내) */}
           {isBackupModalOpen && (
             <div
               onClick={() => {
+                if (isDriveBusy) return;
                 setIsBackupModalOpen(false);
                 setBackupRestorePending(null);
+                setDriveBackupFiles(null);
               }}
               className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-3"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xl p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto animate-fade-in"
+                className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xl p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto animate-fade-in"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="text-[15px] font-extrabold text-slate-900 dark:text-white">
@@ -5422,9 +5676,11 @@
                   </h3>
                   <button
                     type="button"
+                    disabled={isDriveBusy}
                     onClick={() => {
                       setIsBackupModalOpen(false);
                       setBackupRestorePending(null);
+                      setDriveBackupFiles(null);
                     }}
                     aria-label="백업 및 복원 닫기"
                     className="h-7 w-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 flex items-center justify-center"
@@ -5433,48 +5689,174 @@
                   </button>
                 </div>
 
-                {/* 1. 전체 데이터 백업 & 복원 */}
+                {/* JSON vs CSV 파일 형식 차이 한눈에 비교 */}
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                  <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                    파일 형식 차이 안내 (JSON vs CSV)
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] leading-relaxed">
+                    <div className="p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 space-y-1">
+                      <p className="font-extrabold text-indigo-800 dark:text-indigo-300">
+                        1. 전체 백업 (JSON 파일)
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-300">
+                        단어·뜻·어원·<strong>유의어·반의어·파생어·예문 3개·암기 여부·태그</strong>까지 모든 학습 기록을 100% 그대로 보존합니다.
+                      </p>
+                      <p className="font-bold text-indigo-700 dark:text-indigo-300">
+                        → 기기 이전 · 안전 백업/복원용
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/35 border border-amber-200/70 dark:border-amber-800/60 space-y-1">
+                      <p className="font-extrabold text-amber-800 dark:text-amber-300">
+                        2. 엑셀 표 파일 (CSV 파일)
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-300">
+                        단어·뜻·실무뜻·발음기호·어원·태그만 표 칸에 맞춰 정리됩니다. (연관어·예문·학습 제외 설정은 제외됨)
+                      </p>
+                      <p className="font-bold text-amber-700 dark:text-amber-300">
+                        → 엑셀에서 열람 · 인쇄 · 편집용
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 1. 전체 데이터 백업 & 복원 (JSON · Google Drive + 기기 저장) */}
                 <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/35 border border-indigo-200/80 dark:border-indigo-800/70 space-y-2.5">
-                  <div className="space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200">
-                      전체 데이터 백업 · 복원 (권장)
+                      전체 데이터 백업 · 복원 (JSON 형식 · 현재 {words.length}단어)
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      단어·뜻뿐만 아니라 <strong>어원, 유의어·반의어·파생어, 예문 3개, 암기 여부, 태그</strong>까지 모든 정보를 그대로 백업하고 나중에 다시 복원할 수 있습니다.
-                    </p>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">
+                      .json
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={handleExportFullBackup}
-                      className="h-9 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
-                    >
-                      <Icon name="download" className="w-3.5 h-3.5 shrink-0" />
-                      <span>전체 백업 저장</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fullBackupInputRef.current?.click()}
-                      className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
-                    >
-                      <Icon name="upload" className="w-3.5 h-3.5 shrink-0" />
-                      <span>백업 파일 복원</span>
-                    </button>
-                    <input
-                      ref={fullBackupInputRef}
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleFullBackupFileSelect}
-                      className="hidden"
-                    />
+                  {/* Google Drive 직접 백업 / 복원 버튼 */}
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Google Drive 클라우드 백업
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={isDriveBusy}
+                        onClick={handleBackupToGoogleDrive}
+                        className="h-9 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Icon name="cloud" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isDriveBusy ? '처리 중...' : 'Google Drive에 백업'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDriveBusy}
+                        onClick={() => handleListGoogleDriveBackups(false)}
+                        className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Icon name="cloud-check" className="w-3.5 h-3.5 shrink-0" />
+                        <span>Drive에서 복원</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Google Drive 백업 파일 목록 */}
+                  {Array.isArray(driveBackupFiles) && (
+                    <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 space-y-2 animate-fade-in">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-extrabold text-slate-800 dark:text-slate-100">
+                          Google Drive 백업 목록 ({driveBackupFiles.length}개)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setDriveBackupFiles(null)}
+                          className="text-slate-400 hover:text-slate-600 font-bold"
+                        >
+                          닫기
+                        </button>
+                      </div>
+                      {driveBackupFiles.length === 0 ? (
+                        <p className="py-2 text-center text-[11px] text-slate-400">
+                          저장된 JSON 백업 파일이 없습니다. 먼저 &apos;Google Drive에 백업&apos;을 눌러 저장해 보세요.
+                        </p>
+                      ) : (
+                        <div className="max-h-40 overflow-y-auto divide-y divide-slate-200/70 dark:divide-slate-800">
+                          {driveBackupFiles.map((f) => {
+                            const dateLabel = f.modifiedTime
+                              ? new Date(f.modifiedTime).toLocaleString('ko-KR', {
+                                  year: 'numeric',
+                                  month: '2-digit',
+                                  day: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })
+                              : '';
+                            const sizeKb = f.size ? `${Math.max(1, Math.round(Number(f.size) / 1024))}KB` : '';
+                            return (
+                              <div
+                                key={f.id}
+                                className="py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                                    {f.name}
+                                  </p>
+                                  <p className="text-[10px] text-slate-400">
+                                    {dateLabel}
+                                    {sizeKb ? ` · ${sizeKb}` : ''}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={isDriveBusy}
+                                  onClick={() => handleSelectGoogleDriveBackupFile(f)}
+                                  className="h-7 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-bold shrink-0"
+                                >
+                                  선택
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 기기 내 JSON 파일 직접 저장 / 불러오기 */}
+                  <div className="pt-2 border-t border-indigo-200/60 dark:border-indigo-800/60 space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      기기(PC·스마트폰)에 JSON 파일로 직접 저장 · 불러오기
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleExportFullBackup}
+                        className="h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Icon name="download" className="w-3.5 h-3.5 shrink-0" />
+                        <span>기기에 JSON 저장</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => fullBackupInputRef.current?.click()}
+                        className="h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Icon name="upload" className="w-3.5 h-3.5 shrink-0" />
+                        <span>기기 JSON 불러오기</span>
+                      </button>
+                      <input
+                        ref={fullBackupInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleFullBackupFileSelect}
+                        className="hidden"
+                      />
+                    </div>
                   </div>
 
                   {backupRestorePending && (
-                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 space-y-2.5 animate-fade-in">
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border-2 border-indigo-400 dark:border-indigo-600 space-y-2.5 animate-fade-in">
                       <div className="text-xs space-y-0.5">
                         <p className="font-extrabold text-slate-900 dark:text-white">
-                          복원할 백업 파일 확인 ({backupRestorePending.words.length}단어)
+                          [{backupRestorePending.source || '백업'}] 복원 확인 ({backupRestorePending.words.length}단어)
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           파일명: {backupRestorePending.fileName}
@@ -5502,14 +5884,17 @@
 
                 {/* 2. 엑셀(CSV) 내보내기 */}
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-2">
-                  <div className="space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                       엑셀(CSV) 표 파일로 내보내기
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      엑셀이나 한컴오피스에서 표 형태로 열어보고 편집할 수 있는 CSV 파일로 저장합니다. (저장한 CSV는 일괄 등록에서 다시 불러올 수 있습니다.)
-                    </p>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold">
+                      .csv
+                    </span>
                   </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    엑셀이나 한컴오피스에서 표 형태로 열어보고 편집할 때 사용하세요. (저장한 CSV는 설정 &gt; 일괄 등록에서 다시 불러올 수 있습니다.)
+                  </p>
                   <button
                     type="button"
                     onClick={handleExportCsv}
@@ -8302,7 +8687,7 @@
             </main>
 
             {/* 앱 하단 제작자 표기 */}
-            <footer className="py-4 px-3 text-center text-xs text-slate-400 dark:text-slate-500 shrink-0">
+            <footer className="jebi-safe-footer pt-4 px-3 text-center text-xs text-slate-400 dark:text-slate-500 shrink-0">
               제작 · 무탈마마(Mootal Mama)
             </footer>
           </div>
