@@ -1,6 +1,7 @@
 /**
  * 제비단어 (JebiVoca) - Vercel Serverless Gemini Proxy (/api/gemini)
  * - Vercel 환경변수 API_KEY를 사용해 Gemini API를 안전하게 호출합니다.
+ * - 단건 분석은 10초 내 빠른 응답, 일괄 분석(maxOutputTokens >= 3000)은 15초 여유 타임아웃으로 안정적으로 처리합니다.
  * - JSON 응답 요청 시 구문 유효성 및 길이 잘림(MAX_TOKENS)을 검증해 불완전한 응답은 다음 모델로 전환합니다.
  */
 module.exports = async function handler(req, res) {
@@ -25,7 +26,6 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const OVERALL_DEADLINE_MS = 10000;
   const startTime = Date.now();
 
   try {
@@ -46,6 +46,9 @@ module.exports = async function handler(req, res) {
     }
 
     const requestedMaxTokens = Number(body?.generationConfig?.maxOutputTokens);
+    const isBatchRequest = Number.isFinite(requestedMaxTokens) && requestedMaxTokens >= 3000;
+    const OVERALL_DEADLINE_MS = isBatchRequest ? 15000 : 10000;
+
     const safeMaxTokens =
       Number.isFinite(requestedMaxTokens) && requestedMaxTokens > 0
         ? Math.min(8192, Math.max(1200, requestedMaxTokens))
@@ -60,10 +63,15 @@ module.exports = async function handler(req, res) {
       maxOutputTokens: safeMaxTokens
     };
 
-    const models = [
-      { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 6500 },
-      { name: 'gemini-3.1-flash-lite', useThinkingZero: true, maxWaitMs: 3500 }
-    ];
+    const models = isBatchRequest
+      ? [
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 11500 },
+          { name: 'gemini-3.1-flash-lite', useThinkingZero: true, maxWaitMs: 4500 }
+        ]
+      : [
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 6500 },
+          { name: 'gemini-3.1-flash-lite', useThinkingZero: true, maxWaitMs: 3500 }
+        ];
 
     let lastError = null;
     let lastStatus = 502;

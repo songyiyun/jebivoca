@@ -863,6 +863,10 @@
       const isHosted = isHostedNetlifyEnv();
       let useProxy = isHosted;
 
+      const requestedMaxTokens = Number(payload?.generationConfig?.maxOutputTokens);
+      const isBatchReq = Number.isFinite(requestedMaxTokens) && requestedMaxTokens >= 3000;
+      const clientTimeoutMs = isBatchReq ? 16500 : 11500;
+
       const maxRetries = isHosted ? 2 : 3;
       let lastErr = null;
 
@@ -879,7 +883,7 @@
             };
 
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timerId = controller ? setTimeout(() => controller.abort(), 11500) : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), clientTimeoutMs) : null;
 
         try {
           const res = await fetch(endpoint, {
@@ -1145,7 +1149,7 @@
         }
       });
 
-      const chunkSize = 4;
+      const chunkSize = 5;
       const chunks = [];
       for (let i = 0; i < missing.length; i += chunkSize) {
         chunks.push(missing.slice(i, i + chunkSize));
@@ -1154,7 +1158,7 @@
       let doneCount = results.length;
       if (onProgress) onProgress(doneCount, items.length);
 
-      const concurrency = 3;
+      const concurrency = 4;
       let cursor = 0;
 
       async function worker() {
@@ -1268,51 +1272,54 @@
           } catch (e) {}
 
           const remainingWords = chunk.filter((fw) => !matchedInChunk.has(fw.toLowerCase()));
-          for (let i = 0; i < remainingWords.length; i++) {
-            const fw = remainingWords[i];
-            try {
-              const singleItem = await analyzeSingleWordAI(fw, assignedCategories);
-              if (singleItem?._invalid) {
-                results.push({
-                  id: `w-inv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+          if (remainingWords.length > 0) {
+            await Promise.all(
+              remainingWords.map(async (fw, i) => {
+                try {
+                  const singleItem = await analyzeSingleWordAI(fw, assignedCategories);
+                  if (singleItem?._invalid) {
+                    results.push({
+                      id: `w-inv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+                      word: fw,
+                      _origWord: fw,
+                      _invalid: true,
+                      _notice: singleItem._notice
+                    });
+                    return;
+                  }
+                  if (singleItem) {
+                    const isTypo =
+                      singleItem._notice?.type === 'typo' &&
+                      singleItem.word &&
+                      singleItem.word.toLowerCase() !== fw.toLowerCase();
+                    results.push({
+                      ...singleItem,
+                      word: isTypo ? singleItem.word : fw,
+                      _origWord: fw,
+                      _correctedWord: isTypo ? singleItem.word : undefined
+                    });
+                    return;
+                  }
+                } catch (singleErr) {}
+                const fbItem = normalizeWordItem({
+                  id: `w-fb-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
                   word: fw,
-                  _origWord: fw,
-                  _invalid: true,
-                  _notice: singleItem._notice
+                  isPhrase: fw.includes(' '),
+                  meanings: ['뜻 분석 필요'],
+                  practicalMeanings: [],
+                  etymology: '',
+                  examples: [],
+                  memorized: false,
+                  excludeFromTest: false,
+                  categories: assignedCategories,
+                  createdAt: Date.now() - i * 100
                 });
-                continue;
-              }
-              if (singleItem) {
-                const isTypo =
-                  singleItem._notice?.type === 'typo' &&
-                  singleItem.word &&
-                  singleItem.word.toLowerCase() !== fw.toLowerCase();
-                results.push({
-                  ...singleItem,
-                  word: isTypo ? singleItem.word : fw,
-                  _origWord: fw,
-                  _correctedWord: isTypo ? singleItem.word : undefined
-                });
-                continue;
-              }
-            } catch (singleErr) {}
-            const fbItem = normalizeWordItem({
-              id: `w-fb-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
-              word: fw,
-              isPhrase: fw.includes(' '),
-              meanings: ['뜻 분석 필요'],
-              practicalMeanings: [],
-              etymology: '',
-              examples: [],
-              memorized: false,
-              excludeFromTest: false,
-              categories: assignedCategories,
-              createdAt: Date.now() - i * 100
-            });
-            if (fbItem) {
-              fbItem._origWord = fw;
-              results.push(fbItem);
-            }
+                if (fbItem) {
+                  fbItem._origWord = fw;
+                  results.push(fbItem);
+                }
+              })
+            );
           }
 
           doneCount = Math.min(items.length, doneCount + chunk.length);
@@ -1387,7 +1394,7 @@
           firstCell
         ) ||
         (firstCols.length >= 2 &&
-          /^(뜻|핵심뜻|의미|실무뜻|발음기호|어원|meanings?|definition)$/i.test(
+          /^(뜻|핵심뜻|의미|실무뜻|발음기호|어원|숙어여부|meanings?|definition)$/i.test(
             String(firstCols[1] || '').replace(/\s+/g, '')
           ));
       if (isHeader) {
@@ -1426,7 +1433,8 @@
           phonetic: -1,
           etymology: -1,
           isPhrase: -1,
-          memorized: -1
+          memorized: -1,
+          categories: -1
         };
         cols.forEach((rawCol, i) => {
           const h = norm(rawCol);
@@ -1437,8 +1445,42 @@
           else if (/^(어원|etymology)$/.test(h)) map.etymology = i;
           else if (/^(숙어여부|숙어|isphrase)$/.test(h)) map.isPhrase = i;
           else if (/^(암기여부|암기|memorized)$/.test(h)) map.memorized = i;
+          else if (/^(태그|카테고리|tags?|categories?)$/.test(h)) map.categories = i;
         });
         return map;
+      };
+
+      // 헤더 없는 CSV 행이 '백업 CSV' 형식([단어, 숙어여부(O/X), 발음기호, 어원, 뜻, 실무뜻, 태그, 암기여부])인지 판별
+      const parseUnmappedCsvCols = (cols) => {
+        const c0 = String(cols[0] || '').trim();
+        const c1 = String(cols[1] || '').trim();
+        const c2 = String(cols[2] || '').trim();
+        const isBackupFormat =
+          cols.length >= 5 &&
+          /^(O|X)$/i.test(c1) &&
+          (!c2 || /^\/.*\/$/.test(c2) || /^\[.*\]$/.test(c2));
+
+        if (isBackupFormat) {
+          const memRaw = String(cols[7] || '').trim();
+          return {
+            word: c0,
+            isPhrase: /^O$/i.test(c1),
+            phonetic: c2,
+            etymology: String(cols[3] || '').trim(),
+            meanings: splitTokens(cols[4], /[;,/]+/),
+            practicalMeanings: splitTokens(cols[5], /[;,/]+/),
+            categories: splitTokens(cols[6], /[;,]+/),
+            memorized: memRaw ? /^(암기|O|Y|TRUE|1)$/i.test(memRaw) : undefined
+          };
+        }
+
+        return {
+          word: c0,
+          meanings: splitTokens(c1, /[;,/]+/),
+          practicalMeanings: splitTokens(c2, /[;,/]+/),
+          phonetic: cols[3] ? cols[3].trim() : '',
+          etymology: cols[4] ? cols[4].trim() : ''
+        };
       };
 
       const extractByMap = (cols, map) => {
@@ -1473,7 +1515,8 @@
           phonetic: getCol(map.phonetic),
           etymology: getCol(map.etymology),
           isPhrase: map.isPhrase >= 0 && phraseRaw ? /^(O|Y|TRUE|1|숙어)$/.test(phraseRaw) : undefined,
-          memorized: map.memorized >= 0 && memRaw ? /^(암기|O|Y|TRUE|1)$/i.test(memRaw) : undefined
+          memorized: map.memorized >= 0 && memRaw ? /^(암기|O|Y|TRUE|1)$/i.test(memRaw) : undefined,
+          categories: map.categories >= 0 ? splitTokens(getCol(map.categories), /[;,]+/) : []
         };
       };
 
@@ -1491,15 +1534,7 @@
               return;
             }
           }
-          const item = headerColMap
-            ? extractByMap(cols, headerColMap)
-            : {
-                word: cols[0],
-                meanings: splitTokens(cols[1], /[;,/]+/),
-                practicalMeanings: splitTokens(cols[2], /[;,/]+/),
-                phonetic: cols[3] ? cols[3].trim() : '',
-                etymology: cols[4] ? cols[4].trim() : ''
-              };
+          const item = headerColMap ? extractByMap(cols, headerColMap) : parseUnmappedCsvCols(cols);
           if (!item.word) return;
           const key = item.word.toLowerCase();
           if (seen.has(key)) return;
@@ -1521,13 +1556,7 @@
         if (headerColMap || (isCsvOrigin && (line.includes('"') || (csvCols.length >= 2 && !/[가-힣]/.test(csvCols[0]))))) {
           const item = headerColMap
             ? extractByMap(csvCols, headerColMap)
-            : {
-                word: csvCols[0].trim(),
-                meanings: splitTokens(csvCols[1], /[;,/]+/),
-                practicalMeanings: splitTokens(csvCols[2], /[;,/]+/),
-                phonetic: csvCols[3] ? csvCols[3].trim() : '',
-                etymology: csvCols[4] ? csvCols[4].trim() : ''
-              };
+            : parseUnmappedCsvCols(csvCols);
           if (!item.word) return;
           const key = item.word.toLowerCase();
           if (seen.has(key)) return;
@@ -2758,16 +2787,23 @@
       const bulkDupCount = bulkPreviewItems.length - bulkNewCount;
       const bulkTargetCount =
         bulkDuplicateMode === 'skip' ? bulkNewCount : bulkPreviewItems.length;
+      const bulkAiNeededCount = useMemo(() => {
+        if (!bulkUseAI) return 0;
+        const targets = bulkPreviewItems.filter((item) =>
+          bulkDuplicateMode === 'skip' ? !item.isDuplicate : true
+        );
+        return targets.filter((t) => !t.meanings || t.meanings.length === 0).length;
+      }, [bulkPreviewItems, bulkDuplicateMode, bulkUseAI]);
       const bulkOverLimit = bulkTargetCount > bulkMaxLimit;
       const bulkEstimatedTime = useMemo(() => {
         if (bulkTargetCount <= 0) return '-';
-        if (!bulkUseAI) return '즉시 등록';
-        const batches = Math.ceil(bulkTargetCount / 4);
-        const waves = Math.ceil(batches / 3);
-        const minSec = Math.max(2, waves * 2);
-        const maxSec = Math.max(4, waves * 4);
+        if (!bulkUseAI || bulkAiNeededCount <= 0) return '즉시 등록';
+        const batches = Math.ceil(bulkAiNeededCount / 5);
+        const waves = Math.ceil(batches / 4);
+        const minSec = Math.max(3, waves * 4);
+        const maxSec = Math.max(6, waves * 7);
         return `약 ${minSec}~${maxSec}초`;
-      }, [bulkTargetCount, bulkUseAI]);
+      }, [bulkTargetCount, bulkUseAI, bulkAiNeededCount]);
 
       const effectiveBulkCats = useMemo(() => {
         const typed = bulkNewCatInput.trim();
@@ -2816,12 +2852,15 @@
         if (!requireLogin('일괄 단어 등록 및 저장')) return;
         const { assignedCats, duplicateMode, skipApplyCategory, dupLowersForCat } = opts;
 
+        const allItemCats = finalIncoming.flatMap((it) => it.categories || []);
+        const allCatsToRegister = Array.from(new Set([...assignedCats, ...allItemCats]));
+
         if (
-          assignedCats.length > 0 &&
+          allCatsToRegister.length > 0 &&
           (finalIncoming.length > 0 ||
             (duplicateMode === 'skip' && skipApplyCategory && dupLowersForCat.size > 0))
         ) {
-          setCustomCategories((prev) => Array.from(new Set([...prev, ...assignedCats])));
+          setCustomCategories((prev) => Array.from(new Set([...prev, ...allCatsToRegister])));
         }
 
         const incomingByLower = new Map(finalIncoming.map((item) => [item.word.toLowerCase(), item]));
@@ -2846,7 +2885,9 @@
               return {
                 ...repl,
                 id: w.id,
-                categories: Array.from(new Set([...(w.categories || []), ...assignedCats]))
+                categories: Array.from(
+                  new Set([...(w.categories || []), ...(repl.categories || []), ...assignedCats])
+                )
               };
             });
             const brandNew = finalIncoming.filter((item) => !existingLowers.has(item.word.toLowerCase()));
@@ -2923,8 +2964,12 @@
           return;
         }
 
-        const aiTargets = bulkUseAI ? targets : [];
-        const directTargets = bulkUseAI ? [] : targets;
+        const aiTargets = bulkUseAI
+          ? targets.filter((t) => !t.meanings || t.meanings.length === 0)
+          : [];
+        const directTargets = bulkUseAI
+          ? targets.filter((t) => t.meanings && t.meanings.length > 0)
+          : targets;
 
         setIsBulkAnalyzing(true);
         setBulkProgress({ done: 0, total: aiTargets.length || targets.length });
@@ -2946,6 +2991,7 @@
             });
 
             aiTargets.forEach((t, i) => {
+              const mergedRowCats = Array.from(new Set([...(t.categories || []), ...assignedCats]));
               const aiItem = aiByOrig.get(t.word.toLowerCase()) || aiResults[i];
               if (!aiItem) {
                 const fallback = normalizeWordItem({
@@ -2959,7 +3005,7 @@
                   examples: [],
                   memorized: t.memorized !== undefined ? t.memorized : false,
                   excludeFromTest: false,
-                  categories: assignedCats,
+                  categories: mergedRowCats,
                   createdAt: Date.now() - i * 50
                 });
                 if (fallback) normalItems.push(fallback);
@@ -2978,7 +3024,7 @@
                   examples: [],
                   memorized: t.memorized !== undefined ? t.memorized : false,
                   excludeFromTest: false,
-                  categories: assignedCats,
+                  categories: mergedRowCats,
                   createdAt: Date.now() - i * 50
                 });
                 flaggedItems.push({
@@ -3008,7 +3054,7 @@
                   related: aiItem.related,
                   examples: aiItem.examples,
                   memorized: t.memorized !== undefined ? t.memorized : false,
-                  categories: assignedCats,
+                  categories: mergedRowCats,
                   createdAt: Date.now() - i * 50
                 });
 
@@ -3053,7 +3099,7 @@
                 examples: [],
                 memorized: t.memorized !== undefined ? t.memorized : false,
                 excludeFromTest: false,
-                categories: assignedCats,
+                categories: Array.from(new Set([...(t.categories || []), ...assignedCats])),
                 createdAt: Date.now() - i * 50
               })
             )
@@ -3475,7 +3521,7 @@
         showToast('CSV 샘플 양식을 다운로드했습니다.');
       };
 
-      // CSV 업로드 (1행 열 이름 자동 제외)
+      // CSV 업로드 (백업 CSV / 샘플 CSV 양식 모두 호환)
       const handleCsvFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -3487,9 +3533,8 @@
             showToast('CSV 파일에서 등록할 단어를 찾지 못했습니다.', 'error');
             return;
           }
-          const bodyOnlyText = stripCsvHeaderLine(rawText);
           const baseName = file.name.replace(/\.csv$/i, '').trim();
-          setCsvPendingRawText(bodyOnlyText);
+          setCsvPendingRawText(rawText);
           setCsvPendingCount(items.length);
           setCsvCategoryName(baseName);
           setCsvWantCategory(false);
