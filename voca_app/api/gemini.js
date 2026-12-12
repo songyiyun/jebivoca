@@ -1,7 +1,7 @@
 /**
  * 제비단어 (JebiVoca) - Vercel Serverless Gemini Proxy (/api/gemini)
- * - 지원 종료된 gemini-2.5-flash-lite를 제거하고 최신 gemini-3.5-flash-lite / gemini-3.5-flash 모델을 사용합니다.
- * - 모바일 첫 요청 시 콜드 스타트(Cold Start)를 고려해 단건 18초 / 일괄 22초 여유 타임아웃을 적용했습니다.
+ * - 단건 분석 및 재분석 속도 최적화: gemini-3-flash-preview (thinkingBudget: 0) 1차 호출로 2~3초 내 즉시 응답합니다.
+ * - 일괄 분석은 gemini-3.5-flash-lite 1차 호출 후 gemini-3-flash-preview 폴백을 사용합니다.
  * - JSON 응답 요청 시 구문 유효성 및 길이 잘림(MAX_TOKENS)을 검증해 불완전한 응답은 다음 모델로 전환합니다.
  */
 module.exports = async function handler(req, res) {
@@ -83,7 +83,7 @@ module.exports = async function handler(req, res) {
 
     const requestedMaxTokens = Number(body?.generationConfig?.maxOutputTokens);
     const isBatchRequest = Number.isFinite(requestedMaxTokens) && requestedMaxTokens >= 3000;
-    const OVERALL_DEADLINE_MS = isBatchRequest ? 22000 : 18000;
+    const OVERALL_DEADLINE_MS = isBatchRequest ? 22000 : 15000;
 
     const safeMaxTokens =
       Number.isFinite(requestedMaxTokens) && requestedMaxTokens > 0
@@ -102,11 +102,11 @@ module.exports = async function handler(req, res) {
     const models = isBatchRequest
       ? [
           { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 14500 },
-          { name: 'gemini-3-flash-preview', useThinkingZero: false, maxWaitMs: 7000 }
+          { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 7000 }
         ]
       : [
-          { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 11000 },
-          { name: 'gemini-3-flash-preview', useThinkingZero: false, maxWaitMs: 6500 }
+          { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 6500 },
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 7500 }
         ];
 
     let lastStatus = 502;
