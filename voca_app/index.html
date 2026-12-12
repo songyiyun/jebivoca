@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#4f46e5" />
+  <meta name="jebi-app-version" content="2026.12.12.1" />
   <title>제비단어 - JebiVoca</title>
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
   <script>
@@ -164,7 +165,58 @@
   <div id="root"></div>
 
   <script>
-    (function cleanupLegacyServiceWorkers() {
+    (function cleanupLegacyServiceWorkersAndAutoUpdate() {
+      const CURRENT_APP_VERSION =
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.1';
+
+      async function clearCachesAndReload() {
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((reg) => reg.unregister().catch(() => {})));
+          }
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+          }
+        } catch (e) {}
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('_v', String(Date.now()));
+          window.location.replace(url.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      }
+
+      window.__JEBI_FORCE_UPDATE__ = clearCachesAndReload;
+
+      let lastCheckedAt = 0;
+      async function checkForNewAppVersion() {
+        try {
+          const proto = window.location.protocol || '';
+          if (proto !== 'https:' && proto !== 'http:') return;
+          const now = Date.now();
+          if (now - lastCheckedAt < 15000) return;
+          lastCheckedAt = now;
+
+          const baseUrl = window.location.origin + window.location.pathname;
+          const res = await fetch(`${baseUrl}?_vc=${now}`, {
+            method: 'GET',
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' }
+          });
+          if (!res.ok) return;
+          const html = await res.text();
+          const match = html.match(/<meta\s+name=["']jebi-app-version["']\s+content=["']([^"']+)["']/i);
+          const remoteVersion = match ? String(match[1]).trim() : '';
+          if (remoteVersion && remoteVersion !== CURRENT_APP_VERSION) {
+            window.dispatchEvent(new CustomEvent('jebi-app-updating'));
+            setTimeout(clearCachesAndReload, 600);
+          }
+        } catch (e) {}
+      }
+
       try {
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then((regs) => {
@@ -177,6 +229,15 @@
           }).catch(() => {});
         }
       } catch (e) {}
+
+      window.addEventListener('load', () => {
+        setTimeout(checkForNewAppVersion, 1500);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkForNewAppVersion();
+        }
+      });
     })();
   </script>
 
@@ -1470,7 +1531,6 @@
         return map;
       };
 
-      // 헤더 없는 CSV 행이 '백업 CSV' 형식([단어, 숙어여부(O/X), 발음기호, 어원, 뜻, 실무뜻, 태그, 암기여부])인지 판별
       const parseUnmappedCsvCols = (cols) => {
         const c0 = String(cols[0] || '').trim();
         const c1 = String(cols[1] || '').trim();
@@ -2281,6 +2341,12 @@
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         toastTimerRef.current = setTimeout(() => setToast(null), 2600);
       }, []);
+
+      useEffect(() => {
+        const onUpdating = () => showToast('새 버전이 감지되어 최신 화면으로 업데이트합니다...');
+        window.addEventListener('jebi-app-updating', onUpdating);
+        return () => window.removeEventListener('jebi-app-updating', onUpdating);
+      }, [showToast]);
 
       // Google 클라우드 동기화 상태
       const [fbReady, setFbReady] = useState(() => Boolean(window.__JEBI_FB__));
@@ -4303,7 +4369,7 @@
         },
         {
           title: '5. PDF 출력 · 백업 · 화면 설정',
-          body: '설정에서 단어장·시험지 PDF 출력, CSV 백업, 다크 모드 전환 및 글씨 크기(85%~125%) 조절을 할 수 있습니다.'
+          body: '설정에서 단어장·시험지 PDF 출력, CSV 백업, 다크 모드 전환, 글씨 크기(85%~125%) 조절 및 앱 최신 버전 업데이트를 할 수 있습니다.'
         }
       ];
 
@@ -4708,6 +4774,37 @@
                     />
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSettingsOpen(false);
+                    showToast('최신 버전으로 새로고침합니다...');
+                    setTimeout(() => {
+                      if (typeof window.__JEBI_FORCE_UPDATE__ === 'function') {
+                        window.__JEBI_FORCE_UPDATE__();
+                      } else {
+                        window.location.reload();
+                      }
+                    }, 300);
+                  }}
+                  className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-left transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-cyan-50 dark:bg-cyan-950/70 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                      <Icon name="refresh-cw" className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        앱 최신 버전 업데이트
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        캐시 초기화 및 최신 화면 반영
+                      </p>
+                    </div>
+                  </div>
+                  <Icon name="chevron-right" className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
 
                 <button
                   type="button"
