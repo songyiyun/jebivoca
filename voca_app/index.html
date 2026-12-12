@@ -7689,22 +7689,8 @@
                           />
                         </button>
                         {isOpen && (
-                          <div className="px-3.5 pb-3 pt-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/70 dark:border-slate-800 space-y-2.5">
+                          <div className="px-3.5 pb-3 pt-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/70 dark:border-slate-800">
                             <p className="whitespace-pre-line">{item.body}</p>
-                            {item.isInstallGuide && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsGuideOpen(false);
-                                  setIsSettingsOpen(false);
-                                  handleInstallPwaClick();
-                                }}
-                                className="w-full h-9 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition"
-                              >
-                                <Icon name="download" className="w-3.5 h-3.5 shrink-0" />
-                                <span>{canInstallPwa ? '홈 화면에 앱 바로 설치하기' : '홈 화면 추가 방법 보기'}</span>
-                              </button>
-                            )}
                           </div>
                         )}
                       </div>
