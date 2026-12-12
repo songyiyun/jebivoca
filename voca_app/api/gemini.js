@@ -26,7 +26,6 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // Firebase ID 토큰 검증 (불특정 다수 배포 시 로그인 사용자 전용 AI 호출 보호)
   const authHeader = String(req.headers?.authorization || '');
   const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   const firebaseWebApiKey = String(

@@ -1,7 +1,5 @@
 /**
  * 제비단어 (JebiVoca) - PWA WebAPK 설치용 HTTPS 아이콘 엔드포인트 (/api/icon)
- * - 안드로이드 Chrome WebAPK 빌더는 data: URL이 아닌 실제 HTTPS URL 아이콘을 요구하므로
- *   동일 도메인에서 즉시 제비단어 벡터 아이콘을 반환합니다.
  */
 module.exports = function handler(req, res) {
   const rawSize = Number(req.query?.size);
