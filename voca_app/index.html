@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="jebi-app-version" content="2026.12.12.18" />
+  <meta name="jebi-app-version" content="2026.12.12.19" />
   <title>제비단어 - JebiVoca</title>
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
   <script>
@@ -188,7 +188,7 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.18';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.19';
 
       async function clearCachesAndReload() {
         try {
@@ -1353,7 +1353,7 @@
 - m: 공무원 시험에서 빈출도와 중요도가 가장 높은 핵심 뜻 TOP 3만 우선 추려 1개~3개로 구성. 빈출·중요 뜻이 1~2개뿐이면 억지로 3개를 채우지 말고 과감히 1~2개만 반환하며 지엽적인 뜻은 절대 넣지 말 것. '(통증 등을)', '(기분을)', '(~을)' 같은 괄호 부가 설명이나 목적어 수식어를 절대 넣지 말고 핵심 뜻·동사만 간결히 표기.
 - pm: 일반 뜻(m)과 개념·뉘앙스가 완전히 다른 독립 전문·실무 뜻(예: account의 '계좌', deposit의 '예금', premium의 '보험료', competent의 '관할권이 있는')만 수록. m에 '무게를 달다'가 있는데 pm에 '무게를 측정하다'를 넣는 식의 유의어·말바꾸기·상황만 덧붙인 중복 표현은 절대 금지(해당 없으면 반드시 []).
 - r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 9급 국가직·지방직·계리직 공무원 기출 빈출 어휘 우선으로 분류별 최대 3개까지만 엄선. 초등·중등 수준의 너무 기초적인 단어(예: big, small, good, bad, fast, slow, make, get 등)와 시험에 거의 안 나오는 지엽적·희귀 단어는 반드시 배제하고, 적합한 기출 빈출 어휘가 없으면 억지로 채우지 말고 [] 반환. 각 m에도 괄호 부가 설명 없이 핵심 뜻만 간결히 표기.
-- ex: [{en,ko}] 3개 — 해석(ko)은 평문("~다", "~했다")을 기본으로 하고, 명령문·요청문·대화문(Please/Do not 등)에만 대화체("~주세요", "~하세요") 사용.
+- ex: [{en,ko}] 3개 — pm(실무 뜻)이 존재하는 경우, 3개의 예문 중 최소 1개 이상은 반드시 그 실무 뜻의 의미·실무 문맥(금융·보험·우편·행정·법무 등)으로 쓰인 예문과 해석을 포함할 것. 해석(ko)은 평문("~다", "~했다")을 기본으로 하고, 명령문·요청문·대화문(Please/Do not 등)에만 대화체("~주세요", "~하세요") 사용.
 
 형식:
 {"nt":"none","nm":"","w":"...","p":false,"ph":"/.../","et":"...","m":["..."],"pm":[],"r":{"syn":[],"ant":[],"der":[]},"ex":[{"en":"...","ko":"..."}]}`;
@@ -1576,7 +1576,7 @@
 - m: 핵심 뜻 1~3개 (괄호 부가설명 금지)
 - pm: 일반 뜻과 다른 독립 전문·실무 뜻만 (없으면 [])
 - r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} 공무원 빈출 어휘 위주 분류별 최대 3개 (없으면 [])
-- ex: [{en,ko}] 예문 3개`;
+- ex: [{en,ko}] 예문 3개 (pm에 실무 뜻이 있는 경우, 3개 중 최소 1개 이상은 반드시 해당 실무 뜻의 문맥으로 쓰인 예문·해석을 포함할 것)`;
 
           const matchedInChunk = new Set();
 
@@ -5898,7 +5898,7 @@
                 </button>
 
                 <div className="pt-1 text-center text-[11px] text-slate-400 dark:text-slate-500 font-medium select-none">
-                  앱 버전 v2026.12.12.18
+                  앱 버전 v2026.12.12.19
                 </div>
               </div>
             </div>
