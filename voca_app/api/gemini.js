@@ -7,7 +7,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Access-Control-Allow-Origin', 'https://jebivoca.vercel.app');
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') {
@@ -22,6 +22,42 @@ module.exports = async function handler(req, res) {
   if (!apiKey) {
     return res.status(500).json({
       error: { message: 'Vercel 환경변수 API_KEY가 설정되어 있지 않습니다.' }
+    });
+  }
+
+  // Firebase ID 토큰 검증 (불특정 다수 배포 시 로그인 사용자 전용 AI 호출 보호)
+  const authHeader = String(req.headers?.authorization || '');
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const firebaseWebApiKey = String(
+    process.env.FIREBASE_WEB_API_KEY || 'AIzaSyBZpUB5FEVXoEMdnH8E44BXdEtV7O9etrQ'
+  ).trim();
+
+  if (!idToken) {
+    return res.status(401).json({
+      error: { message: 'AI 분석 기능은 Google 로그인 후 이용할 수 있습니다.' }
+    });
+  }
+
+  try {
+    const verifyRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(
+        firebaseWebApiKey
+      )}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken })
+      }
+    );
+    const verifyData = await verifyRes.json().catch(() => ({}));
+    if (!verifyRes.ok || !Array.isArray(verifyData?.users) || verifyData.users.length === 0) {
+      return res.status(401).json({
+        error: { message: '로그인 인증이 만료되었습니다. 다시 로그인해 주세요.' }
+      });
+    }
+  } catch (authErr) {
+    return res.status(401).json({
+      error: { message: '사용자 인증 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.' }
     });
   }
 
