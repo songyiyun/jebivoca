@@ -20,10 +20,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "/api/:path*"
-    },
-    {
       "source": "/__/auth/:path*",
       "destination": "https://voca-2652d.firebaseapp.com/__/auth/:path*"
     },
