@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="jebi-app-version" content="2026.12.12.10" />
+  <meta name="jebi-app-version" content="2026.12.12.11" />
   <title>제비단어 - JebiVoca</title>
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
   <script>
@@ -188,7 +188,7 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.10';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.11';
 
       async function clearCachesAndReload() {
         try {
@@ -1076,13 +1076,22 @@
     const analysisMemoryCache = new Map();
     let lastProxyWarmupAt = 0;
 
+    function getGeminiProxyUrl() {
+      try {
+        if (window.location && window.location.origin && window.location.origin !== 'null') {
+          return `${window.location.origin}/api/gemini`;
+        }
+      } catch (e) {}
+      return '/api/gemini';
+    }
+
     function warmupGeminiProxy() {
       try {
         if (!isHostedNetlifyEnv()) return;
         const now = Date.now();
         if (now - lastProxyWarmupAt < 60000) return;
         lastProxyWarmupAt = now;
-        fetch('/api/gemini', { method: 'OPTIONS', cache: 'no-store' }).catch(() => {});
+        fetch(getGeminiProxyUrl(), { method: 'OPTIONS', cache: 'no-store' }).catch(() => {});
       } catch (e) {}
     }
 
@@ -1173,7 +1182,7 @@
     async function callGeminiAPI(payload) {
       const apiKey = '';
       const directEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
-      const proxyEndpoint = '/api/gemini';
+      const proxyEndpoint = getGeminiProxyUrl();
       const isHosted = isHostedNetlifyEnv();
       let useProxy = isHosted;
 
@@ -1220,15 +1229,17 @@
           });
           if (timerId) clearTimeout(timerId);
 
+          const data = await res.json().catch(() => ({}));
+
           if (useProxy && res.status === 404) {
             if (isHosted) {
-              throw new Error('서버리스 함수(/api/gemini) 경로(404)를 찾을 수 없습니다. 잠시 후 다시 시도해 주세요.');
+              const serverReason = data?.error?.message ? ` (${data.error.message})` : '';
+              throw new Error(`서버리스 함수(${proxyEndpoint}) 404 오류${serverReason}. 잠시 후 다시 시도해 주세요.`);
             }
             useProxy = false;
             continue;
           }
 
-          const data = await res.json().catch(() => ({}));
           if (res.ok && Array.isArray(data?.candidates) && data.candidates.length > 0) {
             lastProxyWarmupAt = Date.now();
             return data;
