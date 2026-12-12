@@ -1,5 +1,6 @@
 /**
  * 제비단어 (JebiVoca) - Vercel Serverless Gemini Proxy (/api/gemini)
+ * - 지원 종료된 gemini-2.5-flash-lite를 제거하고 최신 gemini-3.5-flash-lite / gemini-3.5-flash 모델을 사용합니다.
  * - 모바일 첫 요청 시 콜드 스타트(Cold Start)를 고려해 단건 18초 / 일괄 22초 여유 타임아웃을 적용했습니다.
  * - JSON 응답 요청 시 구문 유효성 및 길이 잘림(MAX_TOKENS)을 검증해 불완전한 응답은 다음 모델로 전환합니다.
  */
@@ -101,14 +102,13 @@ module.exports = async function handler(req, res) {
     const models = isBatchRequest
       ? [
           { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 14500 },
-          { name: 'gemini-2.5-flash-lite', useThinkingZero: true, maxWaitMs: 7000 }
+          { name: 'gemini-3.5-flash', useThinkingZero: true, maxWaitMs: 7000 }
         ]
       : [
           { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 11000 },
-          { name: 'gemini-2.5-flash-lite', useThinkingZero: true, maxWaitMs: 6500 }
+          { name: 'gemini-3.5-flash', useThinkingZero: true, maxWaitMs: 6500 }
         ];
 
-    let lastError = null;
     let lastStatus = 502;
     const triedErrors = [];
 
@@ -188,7 +188,6 @@ module.exports = async function handler(req, res) {
         ) {
           errMsg = `API 키 권한 오류(403): ${errMsg}`;
         }
-        lastError = new Error(errMsg);
         triedErrors.push(`${modelSpec.name}(${response.status}): ${errMsg}`);
       } catch (fetchErr) {
         if (timerId) clearTimeout(timerId);
@@ -197,7 +196,6 @@ module.exports = async function handler(req, res) {
         const errMsg = isTimeout
           ? 'AI 서버 응답이 지연되었습니다. 잠시 후 다시 시도해 주세요.'
           : fetchErr?.message || '연결 오류';
-        lastError = new Error(errMsg);
         triedErrors.push(`${modelSpec.name}(${lastStatus}): ${errMsg}`);
       }
     }
@@ -205,10 +203,9 @@ module.exports = async function handler(req, res) {
     return res.status(lastStatus).json({
       error: {
         message:
-          lastError?.message ||
-          (triedErrors.length > 0
-            ? triedErrors[triedErrors.length - 1]
-            : 'AI 서버 호출 중 오류가 발생했습니다.')
+          triedErrors.length > 0
+            ? triedErrors.join(' / ')
+            : 'AI 서버 호출 중 오류가 발생했습니다.'
       }
     });
   } catch (error) {
