@@ -1,26 +1,25 @@
 {
   "name": "제비단어 - JebiVoca",
   "short_name": "제비단어",
-  "description": "우체국 계리직 공무원 시험 맞춤형 영단어 스마트 암기장 (JebiVoca)",
-  "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "description": "공무원·계리직 영단어 AI 분석 및 학습장",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
   "theme_color": "#4f46e5",
-  "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
+      "src": "/api/icon?size=192",
+      "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./icon.svg",
+      "src": "/api/icon?size=512",
       "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }
