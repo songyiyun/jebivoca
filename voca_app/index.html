@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="jebi-app-version" content="2026.12.12.16" />
+  <meta name="jebi-app-version" content="2026.12.12.17" />
   <title>제비단어 - JebiVoca</title>
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
   <script>
@@ -188,7 +188,7 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.16';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.17';
 
       async function clearCachesAndReload() {
         try {
@@ -2116,34 +2116,63 @@
         setInputSub('');
       };
 
+      const buildUpdatedDraftWithPending = (currentDraft) => {
+        const val = inputMain.trim();
+        if (!openAddType || !val) return currentDraft;
+        if (openAddType === 'meaning') {
+          return {
+            ...currentDraft,
+            meanings: Array.from(new Set([...(currentDraft.meanings || []), val])).slice(0, 10)
+          };
+        }
+        if (openAddType === 'practical') {
+          return {
+            ...currentDraft,
+            practicalMeanings: Array.from(
+              new Set([...(currentDraft.practicalMeanings || []), val])
+            ).slice(0, 10)
+          };
+        }
+        if (openAddType === 'category') {
+          return {
+            ...currentDraft,
+            categories: Array.from(new Set([...(currentDraft.categories || []), val]))
+          };
+        }
+        if (openAddType === 'syn' || openAddType === 'ant' || openAddType === 'der') {
+          const prevList = currentDraft.related?.[openAddType] || [];
+          return {
+            ...currentDraft,
+            related: {
+              syn: currentDraft.related?.syn || [],
+              ant: currentDraft.related?.ant || [],
+              der: currentDraft.related?.der || [],
+              [openAddType]: [...prevList, { w: val, m: inputSub.trim() }].slice(0, 10)
+            }
+          };
+        }
+        return currentDraft;
+      };
+
       const commitAdd = (type) => {
         const val = inputMain.trim();
         if (!val) return;
-        if (type === 'meaning') {
-          const next = Array.from(new Set([...(draft.meanings || []), val])).slice(0, 10);
-          onChange({ ...draft, meanings: next });
-        } else if (type === 'practical') {
-          const next = Array.from(new Set([...(draft.practicalMeanings || []), val])).slice(0, 10);
-          onChange({ ...draft, practicalMeanings: next });
-        } else if (type === 'category') {
-          const next = Array.from(new Set([...(draft.categories || []), val]));
-          onChange({ ...draft, categories: next });
-        } else if (type === 'syn' || type === 'ant' || type === 'der') {
-          const prevList = draft.related?.[type] || [];
-          const nextList = [...prevList, { w: val, m: inputSub.trim() }].slice(0, 10);
-          onChange({
-            ...draft,
-            related: {
-              syn: draft.related?.syn || [],
-              ant: draft.related?.ant || [],
-              der: draft.related?.der || [],
-              [type]: nextList
-            }
-          });
+        const nextDraft = buildUpdatedDraftWithPending(draft);
+        onChange(nextDraft);
+        setInputMain('');
+        setInputSub('');
+        setOpenAddType(null);
+      };
+
+      const handleSaveClick = () => {
+        const flushedDraft = buildUpdatedDraftWithPending(draft);
+        if (flushedDraft !== draft) {
+          onChange(flushedDraft);
         }
         setInputMain('');
         setInputSub('');
         setOpenAddType(null);
+        onSave(flushedDraft);
       };
 
       const toggleCategory = (cat) => {
@@ -2609,7 +2638,7 @@
             </button>
             <button
               type="button"
-              onClick={onSave}
+              onClick={handleSaveClick}
               disabled={!String(draft.word || '').trim()}
               className="h-8 sm:h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs sm:text-[13px] font-bold transition"
             >
@@ -3148,6 +3177,7 @@
       const [singleUseAI, setSingleUseAI] = useState(() => safeStorageGet(SINGLE_USE_AI_STORAGE_KEY) !== '0');
       const [isAnalyzing, setIsAnalyzing] = useState(false);
       const [isPendingAiFilling, setIsPendingAiFilling] = useState(false);
+      const [isManualConfirming, setIsManualConfirming] = useState(false);
       const [pendingWord, setPendingWord] = useState(null);
       const [pendingIsManual, setPendingIsManual] = useState(false);
       const [singleWordConfirmModal, setSingleWordConfirmModal] = useState(null);
@@ -3943,6 +3973,7 @@
         }
         const chosen =
           choice === 'fix' ? singleWordConfirmModal.fixedItem : singleWordConfirmModal.rawItem;
+        const fromManualDirect = Boolean(singleWordConfirmModal.fromManualDirect);
         setSingleWordConfirmModal(null);
         if (!chosen) return;
         const dup = words.find(
@@ -3953,27 +3984,37 @@
           showToast(`'${dup.word}'은(는) 이미 등록된 단어입니다.`);
           return;
         }
+        if (fromManualDirect) {
+          finalizePendingWordRegistration(chosen);
+          return;
+        }
         setPendingIsManual(false);
         setPendingWord(chosen);
       };
 
-      // 미리보기/직접 작성 확인 후 단어장에 최종 등록 (Google 로그인 필수)
-      const handleConfirmPendingWord = () => {
-        if (!pendingWord || !String(pendingWord.word || '').trim()) return;
+      const finalizePendingWordRegistration = (draftObj) => {
+        if (!draftObj || !String(draftObj.word || '').trim()) return;
         if (!requireLogin('단어 등록 및 저장')) return;
-        const cleanWord = String(pendingWord.word).trim();
+        const cleanWord = String(draftObj.word).trim();
         const dup = words.find((w) => w.word.toLowerCase() === cleanWord.toLowerCase());
         if (dup) {
           showToast(`'${dup.word}'은(는) 이미 등록된 단어입니다.`, 'error');
           return;
         }
+        const cleanMeanings = Array.from(
+          new Set(
+            (draftObj.meanings || [])
+              .map((m) => String(m || '').trim())
+              .filter((m) => Boolean(m) && m !== '뜻 미입력')
+          )
+        );
         const cleanCats = Array.from(
-          new Set((pendingWord.categories || []).map((c) => String(c).trim()).filter(Boolean))
+          new Set((draftObj.categories || []).map((c) => String(c).trim()).filter(Boolean))
         );
         const finalItem = normalizeWordItem({
-          ...pendingWord,
+          ...draftObj,
           word: cleanWord,
-          meanings: (pendingWord.meanings || []).length ? pendingWord.meanings : ['뜻 미입력'],
+          meanings: cleanMeanings.length > 0 ? cleanMeanings : ['뜻 미입력'],
           categories: cleanCats,
           memorized: false,
           excludeFromTest: false,
@@ -3989,6 +4030,82 @@
         setExpandedId(finalItem.id);
         setCurrentPage(1);
         showToast(`'${finalItem.word}' 등록 완료`);
+      };
+
+      // 미리보기/직접 작성 확인 후 단어장에 최종 등록 (직접 작성 시 기초·지엽·오타 단어 감지 알림 적용)
+      const handleConfirmPendingWord = async (latestDraftArg) => {
+        const activeDraft =
+          latestDraftArg && typeof latestDraftArg === 'object' && 'word' in latestDraftArg
+            ? latestDraftArg
+            : pendingWord;
+        if (!activeDraft || !String(activeDraft.word || '').trim() || isManualConfirming) return;
+        if (!requireLogin('단어 등록 및 저장')) return;
+
+        const cleanWord = String(activeDraft.word).trim();
+        const dup = words.find((w) => w.word.toLowerCase() === cleanWord.toLowerCase());
+        if (dup) {
+          showToast(`'${dup.word}'은(는) 이미 등록된 단어입니다.`, 'error');
+          return;
+        }
+
+        if (!pendingIsManual) {
+          finalizePendingWordRegistration(activeDraft);
+          return;
+        }
+
+        const validationErr = validateSingleWordInputText(cleanWord);
+        if (validationErr) {
+          showToast(validationErr, 'error');
+          return;
+        }
+
+        setIsManualConfirming(true);
+        try {
+          const analyzed = await analyzeSingleWordAI(cleanWord);
+          if (analyzed?._invalid) {
+            showToast(
+              analyzed._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
+              'error'
+            );
+            return;
+          }
+
+          const noticeType = analyzed?._notice?.type;
+          if (noticeType && noticeType !== 'none') {
+            const origWordText = analyzed._origWord || cleanWord;
+            const correctedWordText =
+              noticeType === 'typo' &&
+              analyzed._correctedWord &&
+              analyzed._correctedWord.toLowerCase() !== origWordText.toLowerCase()
+                ? analyzed._correctedWord
+                : '';
+            const mergedFixed = mergeUserAndAIDraft(
+              { ...activeDraft, word: correctedWordText || origWordText },
+              analyzed
+            );
+            const mergedRaw = mergeUserAndAIDraft(
+              { ...activeDraft, word: origWordText },
+              analyzed
+            );
+            setSingleWordConfirmModal({
+              noticeType,
+              noticeMessage: analyzed._notice.message,
+              origWord: origWordText,
+              correctedWord: correctedWordText,
+              fixedItem: mergedFixed,
+              rawItem: mergedRaw,
+              fromManualDirect: true
+            });
+            return;
+          }
+
+          const mergedNormal = mergeUserAndAIDraft(activeDraft, analyzed);
+          finalizePendingWordRegistration(mergedNormal);
+        } catch (err) {
+          finalizePendingWordRegistration(activeDraft);
+        } finally {
+          setIsManualConfirming(false);
+        }
       };
 
       // 단어 카드 인라인 수정 시작 / 저장 (Google 로그인 필수)
@@ -4014,13 +4131,24 @@
         });
       };
 
-      const saveInlineEdit = () => {
+      const saveInlineEdit = (latestDraftArg) => {
         if (!requireLogin('단어 정보 저장')) return;
-        if (!editingWordId || !inlineEditDraft) return;
-        const cleanWord = String(inlineEditDraft.word || '').trim();
+        const activeDraft =
+          latestDraftArg && typeof latestDraftArg === 'object' && 'word' in latestDraftArg
+            ? latestDraftArg
+            : inlineEditDraft;
+        if (!editingWordId || !activeDraft) return;
+        const cleanWord = String(activeDraft.word || '').trim();
         if (!cleanWord) return;
+        const cleanMeanings = Array.from(
+          new Set(
+            (activeDraft.meanings || [])
+              .map((m) => String(m || '').trim())
+              .filter((m) => Boolean(m) && m !== '뜻 미입력')
+          )
+        );
         const cleanCats = Array.from(
-          new Set((inlineEditDraft.categories || []).map((c) => String(c).trim()).filter(Boolean))
+          new Set((activeDraft.categories || []).map((c) => String(c).trim()).filter(Boolean))
         );
         if (cleanCats.length > 0) {
           setCustomCategories((prev) => Array.from(new Set([...prev, ...cleanCats])));
@@ -4031,19 +4159,16 @@
               ? {
                   ...w,
                   word: cleanWord,
-                  isPhrase: Boolean(inlineEditDraft.isPhrase),
-                  phonetic: String(inlineEditDraft.phonetic || '').trim(),
-                  etymology: String(inlineEditDraft.etymology || '').trim(),
-                  meanings:
-                    (inlineEditDraft.meanings || []).length > 0
-                      ? inlineEditDraft.meanings
-                      : ['뜻 미입력'],
-                  practicalMeanings: inlineEditDraft.practicalMeanings || [],
+                  isPhrase: Boolean(activeDraft.isPhrase),
+                  phonetic: String(activeDraft.phonetic || '').trim(),
+                  etymology: String(activeDraft.etymology || '').trim(),
+                  meanings: cleanMeanings.length > 0 ? cleanMeanings : ['뜻 미입력'],
+                  practicalMeanings: activeDraft.practicalMeanings || [],
                   categories: cleanCats,
                   related: {
-                    syn: inlineEditDraft.related?.syn || [],
-                    ant: inlineEditDraft.related?.ant || [],
-                    der: inlineEditDraft.related?.der || []
+                    syn: activeDraft.related?.syn || [],
+                    ant: activeDraft.related?.ant || [],
+                    der: activeDraft.related?.der || []
                   }
                 }
               : w
@@ -5724,7 +5849,7 @@
                 </button>
 
                 <div className="pt-1 text-center text-[11px] text-slate-400 dark:text-slate-500 font-medium select-none">
-                  앱 버전 v2026.12.12.16
+                  앱 버전 v2026.12.12.17
                 </div>
               </div>
             </div>
@@ -7474,7 +7599,13 @@
                           setPendingWord(null);
                           setPendingIsManual(false);
                         }}
-                        saveLabel={fbUser ? '등록' : '로그인 후 등록'}
+                        saveLabel={
+                          !fbUser
+                            ? '로그인 후 등록'
+                            : isManualConfirming
+                            ? '단어 확인 중...'
+                            : '등록'
+                        }
                         showEtymology={pendingIsManual}
                         showExamples={false}
                         headerTitle={pendingIsManual ? '단어 직접 작성' : '단어 미리보기'}
