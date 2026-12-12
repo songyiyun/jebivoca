@@ -1,6 +1,6 @@
 /**
  * 제비단어 (JebiVoca) - Vercel Serverless Gemini Proxy (/api/gemini)
- * - 단건 분석 및 재분석 속도 최적화: gemini-3-flash-preview (thinkingBudget: 0) 1차 호출로 2~3초 내 즉시 응답합니다.
+ * - 단건 분석 및 재분석 속도 최적화: gemini-3.5-flash-lite 1차 호출로 2~3초 내 즉시 응답합니다.
  * - 일괄 분석은 gemini-3.5-flash-lite 1차 호출 후 gemini-3-flash-preview 폴백을 사용합니다.
  * - JSON 응답 요청 시 구문 유효성 및 길이 잘림(MAX_TOKENS)을 검증해 불완전한 응답은 다음 모델로 전환합니다.
  */
