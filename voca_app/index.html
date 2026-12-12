@@ -188,9 +188,20 @@
         import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
       ]);
 
+      function isSameOriginAuthHost() {
+        try {
+          const h = (window.location.hostname || '').toLowerCase();
+          return h === 'jebivoca.vercel.app' || h.endsWith('.vercel.app');
+        } catch (e) {
+          return false;
+        }
+      }
+
       const defaultConfig = {
         apiKey: 'AIzaSyBZpUB5FEVXoEMdnH8E44BXdEtV7O9etrQ',
-        authDomain: 'voca-2652d.firebaseapp.com',
+        authDomain: isSameOriginAuthHost()
+          ? window.location.hostname
+          : 'voca-2652d.firebaseapp.com',
         projectId: 'voca-2652d',
         storageBucket: 'voca-2652d.firebasestorage.app',
         messagingSenderId: '601094295779',
@@ -202,7 +213,13 @@
           ? JSON.parse(window.__firebase_config)
           : null;
 
-      const fbConfig = envConfig && envConfig.apiKey ? envConfig : defaultConfig;
+      const fbConfig =
+        envConfig && envConfig.apiKey
+          ? {
+              ...envConfig,
+              authDomain: isSameOriginAuthHost() ? window.location.hostname : envConfig.authDomain
+            }
+          : defaultConfig;
 
       if (fbConfig.apiKey) {
         const app = initializeApp(fbConfig);
@@ -262,15 +279,6 @@
       }
     }
 
-    function isMobileBrowserEnv() {
-      try {
-        const ua = (navigator.userAgent || '').toLowerCase();
-        return /android|iphone|ipad|ipod|mobile/.test(ua);
-      } catch (e) {
-        return false;
-      }
-    }
-
     function safeStorageGet(key) {
       try {
         return window.localStorage.getItem(key);
@@ -297,7 +305,7 @@
         const proto = window.location.protocol || '';
         if (proto !== 'https:' && proto !== 'http:') return false;
         if (!host) return false;
-        if (host.endsWith('.netlify.app')) return true;
+        if (host.endsWith('.netlify.app') || host.endsWith('.vercel.app')) return true;
         const isPreviewOrLocal =
           host === 'localhost' ||
           host === '127.0.0.1' ||
@@ -2356,12 +2364,37 @@
         if (!fbReady || !window.__JEBI_FB__) return;
         const { auth, db, authMod, fsMod } = window.__JEBI_FB__;
 
-        if (typeof authMod.getRedirectResult === 'function') {
-          authMod.getRedirectResult(auth).catch(() => {});
-        }
+        let redirectCheckDone = false;
+        const redirectPromise =
+          typeof authMod.getRedirectResult === 'function'
+            ? authMod
+                .getRedirectResult(auth)
+                .then((res) => {
+                  if (res && res.user) {
+                    setIsCloudModalOpen(false);
+                    setLoginPromptReason('');
+                    showToast('Google 계정으로 로그인되었습니다.');
+                  }
+                })
+                .catch((err) => {
+                  const code = String(err?.code || '');
+                  if (code && !code.includes('no-auth-event')) {
+                    showToast(`로그인 복귀 오류 (${code})`, 'error');
+                  }
+                })
+                .finally(() => {
+                  redirectCheckDone = true;
+                })
+            : Promise.resolve().then(() => {
+                redirectCheckDone = true;
+              });
 
         const unsub = authMod.onAuthStateChanged(auth, async (user) => {
           if (!user) {
+            if (!redirectCheckDone) {
+              await redirectPromise;
+              if (auth.currentUser) return;
+            }
             cloudLoadedRef.current = false;
             setFbUser(null);
             setSyncStatus('idle');
@@ -2522,6 +2555,7 @@
         }
         const { auth, authMod } = window.__JEBI_FB__;
         const provider = new authMod.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
         try {
           await authMod.setPersistence(
             auth,
@@ -2544,19 +2578,21 @@
           );
         } catch (err) {
           const code = String(err?.code || '');
-          const isPopupIssue =
+          if (code.includes('popup-closed-by-user')) {
+            return;
+          }
+          const isPopupBlocked =
             code.includes('popup-blocked') ||
-            code.includes('operation-not-supported') ||
-            code.includes('cancelled-popup-request');
+            code.includes('operation-not-supported');
 
-          if ((isMobileBrowserEnv() || isPopupIssue) && typeof authMod.signInWithRedirect === 'function') {
+          if (isPopupBlocked && typeof authMod.signInWithRedirect === 'function') {
             try {
               showToast('외부 로그인 페이지로 이동합니다...');
               await authMod.signInWithRedirect(auth, provider);
               return;
             } catch (redirErr) {}
           }
-          showToast('로그인에 실패했습니다. 팝업 허용 여부를 확인해 주세요.', 'error');
+          showToast(`로그인에 실패했습니다. (${code || '팝업 허용 여부를 확인해 주세요'})`, 'error');
         }
       };
 
@@ -2663,7 +2699,7 @@
         safeStorageSet(PDF_INCLUDE_TEST_STORAGE_KEY, pdfIncludeTest ? '1' : '0');
       }, [pdfIncludeTest]);
 
-      // 플래시카드(학습·점검) 상태
+      // 학습·점검 상태
       const [testVocabType, setTestVocabType] = useState('all');
       const [testMode, setTestMode] = useState('all');
       const [testCategories, setTestCategories] = useState([]);
@@ -2724,7 +2760,7 @@
         return Math.min(requested, pool.length);
       }, [words, pdfVocabType, pdfScope, pdfCategories, pdfCountOption, customPdfCount]);
 
-      // 플래시카드 출제 어휘별 카운트
+      // 학습 출제 어휘별 카운트
       const testCounts = useMemo(() => {
         const eligible = words.filter((w) => !w.excludeFromTest);
         let base = eligible;
@@ -2741,7 +2777,7 @@
         };
       }, [words, testMode, testCategories]);
 
-      // 플래시카드 진행 예정 단어 수 계산
+      // 학습 진행 예정 단어 수 계산
       const plannedTestCount = useMemo(() => {
         let pool = words.filter((w) => !w.excludeFromTest);
         if (testVocabType === 'word') pool = pool.filter((w) => !w.isPhrase);
@@ -3667,7 +3703,7 @@
         showToast('CSV 파일로 백업했습니다.');
       };
 
-      // 플래시카드 시작 (비로그인 상태에서도 기본 10개 체험 가능, 결과는 로그인 시에만 저장)
+      // 학습 시작 (비로그인 상태에서도 기본 10개 체험 가능, 결과는 로그인 시에만 저장)
       const startSelfTest = (overrideList = null) => {
         let selected = [];
         if (Array.isArray(overrideList) && overrideList.length > 0) {
@@ -3766,7 +3802,7 @@
         [testSession, activeTestWord, showToast]
       );
 
-      // 플래시카드 키보드 단축키 (Space/Enter/↓: 뜻 확인, ←/X: 미암기, →/O: 암기, ↑: 이전, D: 상세 펼치기)
+      // 학습 키보드 단축키 (Space/Enter/↓: 뜻 확인, ←/X: 미암기, →/O: 암기, ↑: 이전, D: 상세 펼치기)
       useEffect(() => {
         if (activeTab !== 'test' || !testSession || testSession.finished) return;
         const anyModalOpen =
@@ -6691,7 +6727,7 @@
                   )}
                 </>
               ) : (
-                /* 플래시카드 탭 */
+                /* 학습 탭 */
                 <div className="space-y-4">
                   {!testSession ? (
                     <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 space-y-4 animate-fade-in">
