@@ -101,12 +101,12 @@ module.exports = async function handler(req, res) {
 
     const models = isBatchRequest
       ? [
-          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 14500 },
-          { name: 'gemini-3.5-flash', useThinkingZero: true, maxWaitMs: 7000 }
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 14500 },
+          { name: 'gemini-3-flash-preview', useThinkingZero: false, maxWaitMs: 7000 }
         ]
       : [
-          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 11000 },
-          { name: 'gemini-3.5-flash', useThinkingZero: true, maxWaitMs: 6500 }
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 11000 },
+          { name: 'gemini-3-flash-preview', useThinkingZero: false, maxWaitMs: 6500 }
         ];
 
     let lastStatus = 502;
