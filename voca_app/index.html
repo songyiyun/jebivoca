@@ -779,6 +779,17 @@
     // 4. Gemini AI 분석
     // =========================================================================
     const analysisMemoryCache = new Map();
+    let lastProxyWarmupAt = 0;
+
+    function warmupGeminiProxy() {
+      try {
+        if (!isHostedNetlifyEnv()) return;
+        const now = Date.now();
+        if (now - lastProxyWarmupAt < 60000) return;
+        lastProxyWarmupAt = now;
+        fetch('/api/gemini', { method: 'OPTIONS', cache: 'no-store' }).catch(() => {});
+      } catch (e) {}
+    }
 
     function shuffleArray(list) {
       const arr = [...(list || [])];
@@ -873,7 +884,7 @@
 
       const requestedMaxTokens = Number(payload?.generationConfig?.maxOutputTokens);
       const isBatchReq = Number.isFinite(requestedMaxTokens) && requestedMaxTokens >= 3000;
-      const clientTimeoutMs = isBatchReq ? 16500 : 11500;
+      const clientTimeoutMs = isBatchReq ? 24000 : 20000;
 
       const maxRetries = isHosted ? 2 : 3;
       let lastErr = null;
@@ -913,6 +924,7 @@
 
           const data = await res.json().catch(() => ({}));
           if (res.ok && Array.isArray(data?.candidates) && data.candidates.length > 0) {
+            lastProxyWarmupAt = Date.now();
             return data;
           }
 
@@ -4526,6 +4538,7 @@
                   onClick={() => {
                     setIsSettingsOpen(false);
                     if (!requireLogin('단어·숙어 일괄 등록')) return;
+                    warmupGeminiProxy();
                     setIsBulkOpen(true);
                   }}
                   className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-left transition"
@@ -6011,6 +6024,7 @@
                     <input
                       type="text"
                       value={newWordInput}
+                      onFocus={warmupGeminiProxy}
                       onChange={(e) => setNewWordInput(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {

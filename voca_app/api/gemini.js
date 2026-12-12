@@ -1,7 +1,6 @@
 /**
  * 제비단어 (JebiVoca) - Vercel Serverless Gemini Proxy (/api/gemini)
- * - Vercel 환경변수 API_KEY를 사용해 Gemini API를 안전하게 호출합니다.
- * - 단건 분석은 10초 내 빠른 응답, 일괄 분석(maxOutputTokens >= 3000)은 15초 여유 타임아웃으로 안정적으로 처리합니다.
+ * - 모바일 첫 요청 시 콜드 스타트(Cold Start)를 고려해 단건 18초 / 일괄 22초 여유 타임아웃을 적용했습니다.
  * - JSON 응답 요청 시 구문 유효성 및 길이 잘림(MAX_TOKENS)을 검증해 불완전한 응답은 다음 모델로 전환합니다.
  */
 module.exports = async function handler(req, res) {
@@ -47,12 +46,12 @@ module.exports = async function handler(req, res) {
 
     const requestedMaxTokens = Number(body?.generationConfig?.maxOutputTokens);
     const isBatchRequest = Number.isFinite(requestedMaxTokens) && requestedMaxTokens >= 3000;
-    const OVERALL_DEADLINE_MS = isBatchRequest ? 15000 : 10000;
+    const OVERALL_DEADLINE_MS = isBatchRequest ? 22000 : 18000;
 
     const safeMaxTokens =
       Number.isFinite(requestedMaxTokens) && requestedMaxTokens > 0
-        ? Math.min(8192, Math.max(1200, requestedMaxTokens))
-        : 1600;
+        ? Math.min(8192, Math.max(2500, requestedMaxTokens))
+        : 2500;
 
     const incomingGenConfig = { ...(body.generationConfig || {}) };
     delete incomingGenConfig.thinkingConfig;
@@ -65,12 +64,12 @@ module.exports = async function handler(req, res) {
 
     const models = isBatchRequest
       ? [
-          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 11500 },
-          { name: 'gemini-3.1-flash-lite', useThinkingZero: true, maxWaitMs: 4500 }
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 14500 },
+          { name: 'gemini-2.5-flash-lite', useThinkingZero: true, maxWaitMs: 7000 }
         ]
       : [
-          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 6500 },
-          { name: 'gemini-3.1-flash-lite', useThinkingZero: true, maxWaitMs: 3500 }
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: true, maxWaitMs: 11000 },
+          { name: 'gemini-2.5-flash-lite', useThinkingZero: true, maxWaitMs: 6500 }
         ];
 
     let lastError = null;
