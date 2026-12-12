@@ -4274,24 +4274,24 @@
 
       const guideItems = [
         {
-          title: '1. Google 로그인 및 클라우드 저장 안내',
-          body: '로그인 전에는 기본 10단어 미리보기와 AI 단어 분석 미리보기, 학습 체험만 제공되며 데이터가 저장되지 않습니다. 상단 Google 아이콘으로 로그인하면 개인 계정에 단어장·태그·학습 기록이 실시간으로 안전하게 저장됩니다.'
+          title: '1. 로그인 & 저장',
+          body: '로그인 전에는 기본 10단어와 AI 분석 미리보기만 이용 가능하며 저장되지 않습니다. 상단 Google 계정으로 로그인하면 단어장·태그·학습 기록이 자동 저장됩니다.'
         },
         {
-          title: '2. 단어 추가 및 AI 분석',
-          body: '상단 입력창에 영단어나 숙어를 입력하고 분석하면 핵심 뜻, 독립 실무 뜻, 구조 어원, 시험 빈출 연관어, 예문 3개를 자동으로 분석해 미리보기로 확인한 뒤 등록합니다.'
+          title: '2. 단어 등록 (단건 · 일괄)',
+          body: '상단 입력창에 단어를 입력하면 AI가 뜻·실무 뜻·어원·연관어·예문을 분석해 줍니다. 여러 단어는 설정 > 일괄 등록에서 직접 입력하거나 CSV로 한 번에 올릴 수 있습니다.'
         },
         {
-          title: '3. 검색·필터 및 태그 관리',
-          body: '상단 검색창에서 언제든 단어·뜻·연관어를 검색할 수 있으며, 유형(단어·숙어·실무), 상태(암기·미암기)와 직접 만든 태그를 중복 조합해 모아 볼 수 있습니다. 태그는 설정 > 태그 관리에서 생성·수정·삭제할 수 있습니다.'
+          title: '3. 검색 · 필터 · 태그',
+          body: '상단 검색창에서 단어·뜻·연관어를 바로 찾을 수 있고, 유형(단어·숙어·실무)·상태(암기·미암기)·태그를 조합해 필터링할 수 있습니다. 체크박스로 여러 단어를 선택해 태그 지정이나 삭제도 한 번에 처리합니다.'
         },
         {
-          title: '4. 학습·점검 및 단축키',
-          body: '학습 탭에서 어휘·범위·태그를 조합해 학습하고, 완료 후 미암기 단어의 태그 지정·PDF 출력·재점검을 진행할 수 있습니다. 키보드 연결 시 Space/Enter/↓(뜻 확인), ←/X(미암기), →/O(암기), ↑(이전), D(상세 보기) 단축키를 지원합니다.'
+          title: '4. 학습 & 단축키',
+          body: '학습 탭에서 범위와 태그를 골라 암기 점검을 진행합니다. 키보드 사용 시 Space/↓(뜻 확인), ←/X(미암기), →/O(암기), ↑(이전), D(상세 보기) 단축키를 지원합니다.'
         },
         {
-          title: '5. PDF 생성, 백업 및 글씨 크기 설정',
-          body: '설정 메뉴에서 단어장·시험지 PDF 생성, CSV 백업, 화면 테마(라이트/다크), 그리고 앱 전체 글씨 크기 배율(85%~125%, 5% 단위)을 자유롭게 조절할 수 있습니다.'
+          title: '5. PDF 출력 · 백업 · 화면 설정',
+          body: '설정에서 단어장·시험지 PDF 출력, CSV 백업, 다크 모드 전환 및 글씨 크기(85%~125%) 조절을 할 수 있습니다.'
         }
       ];
 
@@ -6335,7 +6335,20 @@
                           선택 해제
                         </button>
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openTagAssignModal(
+                              selectedIds,
+                              `선택한 ${selectedIds.length}개 단어 태그 지정`
+                            )
+                          }
+                          className="h-8 px-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 text-xs font-bold text-indigo-600 dark:text-indigo-400 inline-flex items-center justify-center gap-1"
+                        >
+                          <Icon name="tag" className="w-3.5 h-3.5 shrink-0" />
+                          <span>태그 지정</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
