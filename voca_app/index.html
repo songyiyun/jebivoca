@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="jebi-app-version" content="2026.12.12.30" />
+  <meta name="jebi-app-version" content="2026.12.12.31" />
   <title>제비단어 - JebiVoca</title>
   <link rel="manifest" href="/manifest.json" />
   <link id="jebi-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='36' y2='36' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='10' fill='url(%23g)'/%3E%3Cpath d='M28.5 13C26.8 12.2 24.8 12.4 23.2 13.8C20.4 10.6 16.8 8.6 13.2 8.2C14.8 11.4 15.8 14.4 16.2 17C13 18.2 10 19.8 7.5 21.8C9.8 21.6 11.8 21.5 13.4 21.6C12 23.6 10.6 25.6 9.8 27.6C13.4 25.6 16.4 23.2 18.6 20.6C21.8 19.4 24.8 17.6 26.6 15.2C27.4 14.5 28 13.8 28.5 13Z' fill='%23fff'/%3E%3Cpath d='M19.2 18.4C21.8 19.2 24.2 21.2 25.8 23.8C22.8 23 20 21.6 17.6 19.8Z' fill='%23c7d2fe'/%3E%3C/svg%3E" />
@@ -172,7 +172,7 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.30';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.31';
 
       async function clearCachesAndReload() {
         try {
@@ -580,7 +580,7 @@
     const INITIAL_SAMPLE_WORDS = [
       {
         id: 'init-1', word: 'account', isPhrase: false, phonetic: '/əˈkaʊnt/',
-        etymology: 'ac-(~쪽으로) + count(세다) → 수치를 맞춰 설명하다, 계좌로 확장',
+        etymology: 'ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄',
         memoryTip: '',
         meanings: ['설명', '이유', '차지하다', '고려하다'],
         practicalMeanings: ['계좌', '예금'],
@@ -597,7 +597,7 @@
       },
       {
         id: 'init-2', word: 'carry out', isPhrase: true, phonetic: '/ˈkæri aʊt/',
-        etymology: 'carry(나르다) + out(끝까지 밖으로) → 계획을 끝까지 실행해 완수하다',
+        etymology: 'carry(나르다) + out(끝까지 밖으로) → 계획을 끝까지 밀고 나가 완수함',
         memoryTip: '',
         meanings: ['수행하다', '이행하다', '실행하다'],
         practicalMeanings: [],
@@ -614,7 +614,7 @@
       },
       {
         id: 'init-3', word: 'deposit', isPhrase: false, phonetic: '/dɪˈpɒzɪt/',
-        etymology: 'de-(아래로) + posit(놓다) → 안전하게 내려놓아 맡기다, 입금하다',
+        etymology: 'de-(아래로) + posit(놓다) → 안전한 곳에 내려놓아 맡김',
         memoryTip: '',
         meanings: ['맡기다', '놓다', '침전물'],
         practicalMeanings: ['예금', '보증금', '입금하다'],
@@ -631,7 +631,7 @@
       },
       {
         id: 'init-4', word: 'deter', isPhrase: false, phonetic: '/dɪˈtɜː(r)/',
-        etymology: 'de-(떨어져) + ter(겁주다) → 겁을 줘서 단념시키고 막다',
+        etymology: 'de-(떨어져) + ter(겁주다) → 겁을 줘서 물러나게 함',
         memoryTip: "발음이 '더 털어'처럼 들려 지갑을 더 털어 못 가게 막는다고 연상",
         meanings: ['단념시키다', '막다', '저지하다'],
         practicalMeanings: [],
@@ -648,7 +648,7 @@
       },
       {
         id: 'init-5', word: 'premium', isPhrase: false, phonetic: '/ˈpriːmiəm/',
-        etymology: 'pre-(먼저) + em(취하다) → 앞서 챙기는 더 높은 가치, 웃돈·보험료',
+        etymology: 'pre-(먼저) + em(취하다) → 남보다 먼저 차지하는 더 높은 가치',
         memoryTip: '',
         meanings: ['고급의', '웃돈', '장려금'],
         practicalMeanings: ['보험료', '할증료'],
@@ -665,7 +665,7 @@
       },
       {
         id: 'init-6', word: 'file a claim', isPhrase: true, phonetic: '/faɪl ə kleɪm/',
-        etymology: 'file(서류를 접수하다) + a claim(배상 요구) → 공식적으로 청구서를 제출하다',
+        etymology: 'file(서류를 접수하다) + a claim(권리 요구) → 공식 서류로 권리나 배상을 요구함',
         memoryTip: '',
         meanings: ['청구하다', '배상을 신청하다'],
         practicalMeanings: [],
@@ -682,7 +682,7 @@
       },
       {
         id: 'init-7', word: 'ample', isPhrase: false, phonetic: '/ˈæmpl/',
-        etymology: 'amp(넓은) + -le → 공간과 분량이 넓어 충분한·풍부한',
+        etymology: 'amp(넓은) + -le(형용사) → 공간과 분량이 넓게 채워진 상태',
         memoryTip: "발음이 '앰플'과 비슷해 피부에 영양을 듬뿍 주는 충분한·풍부한 양으로 연상",
         meanings: ['충분한', '풍부한', '넉넉한'],
         practicalMeanings: [],
@@ -699,7 +699,7 @@
       },
       {
         id: 'init-8', word: 'integrity', isPhrase: false, phonetic: '/ɪnˈteɡrəti/',
-        etymology: 'in-(아닌) + teg(건드리다) → 외부에 훼손되지 않은 온전함, 청렴',
+        etymology: 'in-(아닌) + teg(건드리다) + -rity(상태) → 외부에 훼손되지 않은 온전한 상태',
         memoryTip: '',
         meanings: ['정직', '청렴', '온전함'],
         practicalMeanings: ['무결성'],
@@ -716,7 +716,7 @@
       },
       {
         id: 'init-9', word: 'streamline', isPhrase: false, phonetic: '/ˈstriːmlaɪn/',
-        etymology: 'stream(흐름) + line(선) → 저항 없이 매끄럽게 흐르는 유선형처럼 절차를 간소화하다',
+        etymology: 'stream(흐름) + line(선) → 저항 없이 매끄럽게 흐르는 유선형처럼 불필요한 과정을 줄임',
         memoryTip: '',
         meanings: ['간소화하다', '효율화하다', '합리화하다'],
         practicalMeanings: [],
@@ -733,7 +733,7 @@
       },
       {
         id: 'init-10', word: 'competent', isPhrase: false, phonetic: '/ˈkɒmpɪtənt/',
-        etymology: 'com-(함께) + pet(도달하다) + -ent → 요구 기준에 충분히 도달한 유능한',
+        etymology: 'com-(함께) + pet(도달하다) + -ent(형용사) → 요구 기준에 충분히 도달한 상태',
         memoryTip: '',
         meanings: ['유능한', '능숙한', '적합한'],
         practicalMeanings: ['관할권이 있는'],
@@ -1392,13 +1392,16 @@
   4) 공무원 시험 출제 가능성이 극히 낮은 지엽적·희귀·고어·전문 어휘면 nt="obscure", nm="공무원 시험 출제 빈도가 매우 낮은 지엽적인 어휘입니다. 등록할지 확인해 주세요." 반환.
   5) 공무원·계리직 시험 대비에 적합한 정상 어휘면 nt="none", nm="" 반환.
 - w: 표제어, p: 숙어면 true / 단어면 false, ph: IPA 발음기호
-- et(어원 · 반드시 간결한 수식 기호 '+'와 '→'만 사용):
-  * '~와 ~가 결합하여', '~에서 유래' 같은 서술형 문장 종결을 절대 쓰지 말고, 반드시 "형태소1(뜻) + 형태소2(뜻) → 핵심 의미" 공식 형태로만 간결하게 작성하세요.
-  * 예시:
-    - sub(아래에) + scribe(쓰다) → 서명하다, 구독하다
-    - ac-(~쪽으로) + count(세다) → 수치를 맞춰 설명하다, 계좌로 확장
-    - de-(떨어져) + ter(겁주다) → 겁을 줘서 단념시키고 막다
-  * 라틴어·그리스어·고대어·로마어 표기는 금지하며, 형태소 분해나 의미 연결이 부자연스러운 단어는 빈 문자열("") 반환.
+- et(어원 · 형태소 수식 '+'와 '→' 맥락 연결 풀이만 사용, 핵심 뜻 반복 금지):
+  * 단어의 실제 형태소 개수(접두사 + 어근 + 접미사 등 2개 또는 3개 이상)에 맞게 '+'로 결합하고, '→' 뒤에는 앞의 형태소들이 어떻게 연결되어 의미가 형성되는지 **맥락 연결 풀이까지만** 간결하게 적으세요. (이미 m에 표시되는 핵심 뜻을 '→' 뒤에 쉼표로 다시 나열하지 말 것!)
+  * 좋은 예시(O):
+    - ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄
+    - pre-(먼저) + em(취하다) → 남보다 먼저 차지하는 더 높은 가치
+    - sur-(위에) + face(얼굴, 겉면) → 겉으로 드러난 위쪽 면
+    - sub-(아래에) + scribe(쓰다) → 문서 맨 아래에 이름을 적어 동의함
+    - in-(아닌) + teg(건드리다) + -rity(상태) → 외부에 훼손되지 않은 온전한 상태
+    - com-(함께) + pet(도달하다) + -ent(형용사) → 요구 기준에 충분히 도달한 상태
+  * 금지(X): '~와 ~가 결합하여', '~에서 유래' 같은 서술형 문장, '→' 뒤에 단어의 사전 핵심 뜻 단순 반복, 라틴어·그리스어·고대어·로마어 표기. 형태소 분해나 의미 연결이 부자연스러운 단어는 빈 문자열("") 반환.
 - tip(암기팁 · 오직 발음과 뜻이 자연스럽게 맞아떨어지는 한국어 연상법 전용):
   * 영단어의 발음이 **뜻을 연상시키는 다른 한국어 단어·표현**과 자연스럽게 겹칠 때만 1줄로 작성하세요.
   * 좋은 예시(O):
@@ -1636,7 +1639,7 @@
 - orig: 입력받은 원본 문자열 그대로 표기.
 - nt/nm: 존재하지 않으면 nt="invalid", nm="존재하지 않거나 올바르지 않은 영단어입니다." / 철자 오타면 w를 올바른 철자로 교정하고 nt="typo", nm="오타가 감지되었습니다." / 기초 어휘면 nt="basic", nm="기초 수준의 쉬운 어휘입니다." / 지엽·희귀 어휘면 nt="obscure", nm="공무원 시험 출제 빈도가 매우 낮은 지엽적인 어휘입니다." / 정상 어휘면 nt="none", nm="".
 - w: 표제어, p: 숙어면 true / 단어면 false, ph: IPA 발음기호.
-- et(어원): 서술형 문장('~와 ~가 결합하여', '~에서 유래' 등) 금지. 반드시 "형태소1(뜻) + 형태소2(뜻) → 핵심 의미" 수식 형태로만 간결하게 작성(고대·로마·그리스어 표기 금지, 부자연스러우면 "").
+- et(어원): 단어의 실제 형태소 개수(2개 또는 3개 이상)에 맞게 "형태소1(뜻) + 형태소2(뜻) (+ 형태소3(뜻)) → 맥락 연결 풀이" 형태로만 작성하고, '→' 뒤에 사전 핵심 뜻을 다시 반복하지 말 것(예: ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄, in-(아닌) + teg(건드리다) + -rity(상태) → 외부에 훼손되지 않은 온전한 상태). 서술형 문장 및 고대·로마·그리스어 표기 금지, 부자연스러우면 "".
 - tip(암기팁): 영단어 발음이 뜻을 연상시키는 다른 한국어 단어와 자연스럽게 겹칠 때만 1줄 작성(예: ample → "발음이 '앰플'과 비슷해 피부에 영양을 듬뿍 주는 충분한·풍부한 양으로 연상", deter → "발음이 '더 털어'처럼 들려 지갑을 더 털어 못 가게 막는다고 연상"). 단순 한글 음역에 원래 뜻을 붙이는 경우(예: subscribe가 서브스크라이브이므로 구독 버튼을 연상 등), 억지 말장난, 이미지·어원 풀이는 절대 금지하며 자연스럽지 않으면 반드시 "".
 - m(핵심 뜻): 실무 뜻과 별개로 공무원·계리직 기출 빈출도·중요도 기준 시험 핵심 뜻 1~3개(지엽 뜻·괄호 부가 설명 금지), pm(실무 뜻): 단어 그 자체가 우체국·금융·보험·계리직 독립 전문 용어로 쓰일 때만 수록(예: account→계좌·예금, deposit→예금·보증금, surface→육로·일반 우편). 일반 뜻에 '우편물·창구'를 억지로 붙인 합성 구문(예: surface를 '우편물 겉면'으로 적기) 및 m과 의미·뉘앙스가 겹치는 뜻은 엄격히 배제(없으면 []).
 - r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 공무원·계리직 기출 빈출 어휘 우선 분류별 최대 3개(기초·지엽 단어 배제, 없으면 []).
@@ -2455,7 +2458,7 @@
                 type="text"
                 value={draft.etymology || ''}
                 onChange={(e) => onChange({ ...draft, etymology: e.target.value })}
-                placeholder="형태소1(뜻) + 형태소2(뜻) → 핵심 의미 (예: sub(아래에) + scribe(쓰다) → 서명하다, 구독하다)"
+                placeholder="형태소 결합 → 맥락 연결 풀이 (예: ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄)"
                 className="w-full h-8 sm:h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500"
               />
             </div>
@@ -4564,9 +4567,9 @@
       const handleDownloadSampleCsv = () => {
         const sampleRows = [
           ['단어(필수)', '뜻', '실무뜻', '발음기호', '어원', '암기팁'],
-          ['"account"', '"설명, 이유, 차지하다"', '"계좌, 예금"', '"/əˈkaʊnt/"', '"ac-(~쪽으로) + count(세다) → 수치를 맞춰 설명하다, 계좌로 확장"', '""'],
-          ['"deter"', '"단념시키다, 막다"', '""', '"/dɪˈtɜː(r)/"', '"de-(떨어져) + ter(겁주다) → 겁을 줘서 단념시키고 막다"', '"발음이 \'더 털어\'처럼 들려 지갑을 더 털어 못 가게 막는다고 연상"'],
-          ['"ample"', '"충분한, 풍부한"', '""', '"/ˈæmpl/"', '"amp(넓은) + -le → 공간과 분량이 넓어 충분한·풍부한"', '"발음이 \'앰플\'과 비슷해 피부에 영양을 듬뿍 주는 충분한·풍부한 양으로 연상"']
+          ['"account"', '"설명, 이유, 차지하다"', '"계좌, 예금"', '"/əˈkaʊnt/"', '"ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄"', '""'],
+          ['"deter"', '"단념시키다, 막다"', '""', '"/dɪˈtɜː(r)/"', '"de-(떨어져) + ter(겁주다) → 겁을 줘서 물러나게 함"', '"발음이 \'더 털어\'처럼 들려 지갑을 더 털어 못 가게 막는다고 연상"'],
+          ['"ample"', '"충분한, 풍부한"', '""', '"/ˈæmpl/"', '"amp(넓은) + -le(형용사) → 공간과 분량이 넓게 채워진 상태"', '"발음이 \'앰플\'과 비슷해 피부에 영양을 듬뿍 주는 충분한·풍부한 양으로 연상"']
         ];
         const csvContent = '\uFEFF' + sampleRows.map((r) => r.join(',')).join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -5600,7 +5603,7 @@
         },
         {
           title: '2. 단어 등록 (AI 분석 · 직접 작성 · 일괄 등록)',
-          body: '상단 입력창 우측의 AI 분석 체크박스에 따라 AI 자동 분석 또는 직접 작성을 선택할 수 있으며, 마지막 선택 상태가 자동 유지됩니다. 공무원·계리직 기출 빈출도와 중요도를 기준으로 핵심 뜻과 우체국·계리직 실무 뜻을 구분해 정리하고, 형태소 수식 어원(+), 한국어 발음 연상 암기팁, 연관어, 예문 3개를 생성합니다.'
+          body: '상단 입력창 우측의 AI 분석 체크박스에 따라 AI 자동 분석 또는 직접 작성을 선택할 수 있으며, 마지막 선택 상태가 자동 유지됩니다. 공무원·계리직 기출 빈출도와 중요도를 기준으로 핵심 뜻과 우체국·계리직 실무 뜻을 구분해 정리하고, 형태소 결합 맥락 어원(+), 한국어 발음 연상 암기팁, 연관어, 예문 3개를 생성합니다.'
         },
         {
           title: '3. 검색 · 필터 · 태그',
@@ -6051,7 +6054,7 @@
 
                 {/* 최하단 버전 및 업데이트 단순 텍스트 통합 */}
                 <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] leading-none text-slate-400 dark:text-slate-500 font-medium">
-                  <span className="select-none">v2026.12.12.30</span>
+                  <span className="select-none">v2026.12.12.31</span>
                   <span aria-hidden="true">·</span>
                   <button
                     type="button"
