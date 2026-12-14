@@ -10,6 +10,21 @@
   <meta name="jebi-app-version" content="2026.12.12.34" />
   <script defer src="/_vercel/insights/script.js"></script>
   <title>제비단어 - JebiVoca</title>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-QXYY4Q4R3N"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-QXYY4Q4R3N');
+    window.trackJebiEvent = function(eventName, params) {
+      try {
+        if (typeof window.gtag === 'function') {
+          window.gtag('event', eventName, params || {});
+        }
+      } catch (e) {}
+    };
+  </script>
   <meta name="description" content="공무원·계리직 영어 시험 대비 AI 영단어·숙어 분석 및 스마트 암기장" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="제비단어" />
@@ -3183,11 +3198,12 @@
             safeStorageSet(AUTH_KEEP_MODE_KEY, 'session');
             safeStorageSet(AUTH_KEEP_UNTIL_KEY, '');
           }
-          const result = await authMod.signInWithPopup(auth, provider);
+          const result = await authMod.signInWithPopup(auth, provider); // 로그인 성공 이벤트
           const cred = authMod.GoogleAuthProvider.credentialFromResult(result);
           if (cred?.accessToken) {
             setStoredDriveAccessToken(cred.accessToken);
           }
+          window.trackJebiEvent?.('google_login', { method: 'google' });
           setIsCloudModalOpen(false);
           setLoginPromptReason('');
           showToast(
@@ -3578,6 +3594,7 @@
           return [...brandNew, ...updatedBase];
         });
 
+        window.trackJebiEvent?.('word_bulk_import', { word_count: finalIncoming.length }); // 일괄 등록 완료 이벤트 (word_bulk_import)
         resetBulkModalState();
         setIsBulkOpen(false);
         showToast(
@@ -3953,6 +3970,7 @@
         setIsAnalyzing(true);
         try {
           const analyzed = await analyzeSingleWordAI(raw);
+          window.trackJebiEvent?.('word_analyze', { is_valid: !analyzed?._invalid }); // 단건 단어 분석 이벤트 (word_analyze)
           if (analyzed?._invalid) {
             showToast(
               analyzed._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
@@ -5004,6 +5022,7 @@
           }
         }
 
+        window.trackJebiEvent?.('study_start', { card_count: selected.length }); // 학습 시작 이벤트 (study_start)
         setTestShowDetail(false);
         setTestSession({
           queue: selected,
@@ -5042,6 +5061,7 @@
             const nextResults = { ...prev.results, [activeTestWord.id]: known };
             const nextIndex = prev.index + 1;
             if (nextIndex >= prev.queue.length) {
+              window.trackJebiEvent?.('study_complete', { total_cards: prev.queue.length }); // 학습 완료 (study_complete)
               if (!fbUserRef.current) {
                 showToast('미리보기 체험 완료 (로그인 후 학습 기록이 저장됩니다)');
               }
@@ -5501,6 +5521,7 @@
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 5000);
 
+            window.trackJebiEvent?.('pdf_generate', { word_count: targetList.length, include_test: pdfIncludeTest }); // PDF 생성 완료 이벤트 (pdf_generate)
             setIsPdfModalOpen(false);
             showToast(`PDF 파일(${pageEls.length}페이지)이 다운로드되었습니다.`);
           } catch (err) {
