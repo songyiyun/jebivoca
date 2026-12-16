@@ -7,8 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="제비단어" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="jebi-app-version" content="2026.12.12.34" />
-  <script defer src="/_vercel/insights/script.js"></script>
+  <meta name="jebi-app-version" content="2026.12.12.37" />
   <title>제비단어 - JebiVoca</title>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-QXYY4Q4R3N"></script>
@@ -195,13 +194,14 @@
   <script>
     (function cleanupLegacyServiceWorkersAndAutoUpdate() {
       const CURRENT_APP_VERSION =
-        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.34';
+        document.querySelector('meta[name="jebi-app-version"]')?.getAttribute('content') || '2026.12.12.37';
+      const VERSION_STORAGE_KEY = 'jebi_voca_app_version_v1';
 
       async function clearCachesAndReload() {
         try {
           if ('serviceWorker' in navigator) {
             const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map((reg) => reg.unregister().catch(() => {})));
+            await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
           }
           if ('caches' in window) {
             const keys = await caches.keys();
@@ -217,111 +217,98 @@
         }
       }
 
-      window.__JEBI_FORCE_UPDATE__ = clearCachesAndReload;
-
-      let lastCheckedAt = 0;
-      async function checkForNewAppVersion() {
+      window.__JEBI_FORCE_UPDATE__ = function () {
         try {
-          const proto = window.location.protocol || '';
-          if (proto !== 'https:' && proto !== 'http:') return;
-          const now = Date.now();
-          if (now - lastCheckedAt < 15000) return;
-          lastCheckedAt = now;
-
-          const baseUrl = window.location.origin + window.location.pathname;
-          const res = await fetch(`${baseUrl}?_vc=${now}`, {
-            method: 'GET',
-            cache: 'no-store',
-            headers: { 'Cache-Control': 'no-cache' }
-          });
-          if (!res.ok) return;
-          const html = await res.text();
-          const match = html.match(/<meta\s+name=["']jebi-app-version["']\s+content=["']([^"']+)["']/i);
-          const remoteVersion = match ? String(match[1]).trim() : '';
-          if (remoteVersion && remoteVersion !== CURRENT_APP_VERSION) {
-            window.dispatchEvent(new CustomEvent('jebi-app-updating'));
-            setTimeout(clearCachesAndReload, 600);
-          }
+          localStorage.setItem(VERSION_STORAGE_KEY, CURRENT_APP_VERSION);
         } catch (e) {}
-      }
+        window.dispatchEvent(new CustomEvent('jebi-app-updating'));
+        clearCachesAndReload();
+      };
 
       try {
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then((regs) => {
-            regs.forEach((reg) => reg.unregister().catch(() => {}));
+            regs.forEach((r) => r.unregister().catch(() => {}));
           }).catch(() => {});
         }
-        if ('caches' in window) {
-          caches.keys().then((keys) => {
-            keys.forEach((k) => caches.delete(k).catch(() => {}));
-          }).catch(() => {});
+        const savedVer = localStorage.getItem(VERSION_STORAGE_KEY);
+        if (savedVer && savedVer !== CURRENT_APP_VERSION) {
+          localStorage.setItem(VERSION_STORAGE_KEY, CURRENT_APP_VERSION);
+          window.dispatchEvent(new CustomEvent('jebi-app-updating'));
+          clearCachesAndReload();
+          return;
         }
+        localStorage.setItem(VERSION_STORAGE_KEY, CURRENT_APP_VERSION);
       } catch (e) {}
-
-      window.addEventListener('load', () => {
-        setTimeout(checkForNewAppVersion, 1500);
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          checkForNewAppVersion();
-        }
-      });
     })();
   </script>
 
   <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      setPersistence,
+      browserLocalPersistence,
+      browserSessionPersistence,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      onAuthStateChanged,
+      signOut,
+      reauthenticateWithPopup
+    } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      deleteDoc
+    } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyBZpUB5FEVXoEMdnH8E44BXdEtV7O9etrQ',
+      authDomain: 'voca-2652d.firebaseapp.com',
+      projectId: 'voca-2652d',
+      storageBucket: 'voca-2652d.firebasestorage.app',
+      messagingSenderId: '849899535432',
+      appId: '1:849899535432:web:d89a0c7f5a3e6b7c8d9e0f'
+    };
+
     try {
-      const [{ initializeApp }, authMod, fsMod] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
-      ]);
-
-      function isSameOriginAuthHost() {
-        try {
-          const h = (window.location.hostname || '').toLowerCase();
-          return h === 'jebivoca.vercel.app' || h.endsWith('.vercel.app');
-        } catch (e) {
-          return false;
-        }
-      }
-
-      const defaultConfig = {
-        apiKey: 'AIzaSyBZpUB5FEVXoEMdnH8E44BXdEtV7O9etrQ',
-        authDomain: isSameOriginAuthHost()
-          ? window.location.hostname
-          : 'voca-2652d.firebaseapp.com',
-        projectId: 'voca-2652d',
-        storageBucket: 'voca-2652d.firebasestorage.app',
-        messagingSenderId: '601094295779',
-        appId: '1:601094295779:web:5b20492fb85fab488e35d6'
-      };
-
-      const envConfig =
-        typeof window.__firebase_config !== 'undefined' && window.__firebase_config
-          ? JSON.parse(window.__firebase_config)
-          : null;
-
-      const fbConfig =
-        envConfig && envConfig.apiKey
-          ? {
-              ...envConfig,
-              authDomain: isSameOriginAuthHost() ? window.location.hostname : envConfig.authDomain
-            }
-          : defaultConfig;
-
-      if (fbConfig.apiKey) {
-        const app = initializeApp(fbConfig);
-        const auth = authMod.getAuth(app);
-        const db = fsMod.getFirestore(app);
-        window.__JEBI_FB__ = { app, auth, db, authMod, fsMod };
-        window.__JEBI_FB_ERROR__ = '';
-        window.dispatchEvent(new CustomEvent('jebi-fb-ready'));
-      } else {
+      if (!firebaseConfig.apiKey) {
         window.__JEBI_FB_ERROR__ = 'missing_api_key';
+      } else {
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        window.__JEBI_FB__ = {
+          app,
+          auth,
+          db,
+          authMod: {
+            GoogleAuthProvider,
+            setPersistence,
+            browserLocalPersistence,
+            browserSessionPersistence,
+            signInWithPopup,
+            signInWithRedirect,
+            getRedirectResult,
+            onAuthStateChanged,
+            signOut,
+            reauthenticateWithPopup
+          },
+          fsMod: {
+            doc,
+            getDoc,
+            setDoc,
+            deleteDoc
+          }
+        };
+        window.dispatchEvent(new CustomEvent('jebi-fb-ready'));
       }
-    } catch (e) {
-      window.__JEBI_FB_ERROR__ = 'init_failed';
+    } catch (err) {
+      window.__JEBI_FB_ERROR__ = err?.message || 'firebase_init_failed';
     }
   </script>
 
@@ -329,228 +316,28 @@
     const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // =========================================================================
-    // 1. 저장소 키 · 환경 판별 · 안전 헬퍼
+    // 1. 스토리지 키 · 브라우저/입력 검증 · Firestore 클라우드 청크 동기화 헬퍼
     // =========================================================================
-    const WORDS_STORAGE_KEY = 'gong_voca_gaeri_words_v10';
-    const CUSTOM_CATS_STORAGE_KEY = 'gong_voca_gaeri_custom_cats_v1';
-    const DARK_STORAGE_KEY = 'gong_voca_gaeri_dark_v1';
-    const FONT_SCALE_STORAGE_KEY = 'gong_voca_gaeri_font_scale_v1';
+    const FIREBASE_APP_ID = 'gong-voca-gaeri';
+    const WORDS_STORAGE_KEY = 'jebi_voca_words_cache_v1';
+    const CUSTOM_CATS_STORAGE_KEY = 'jebi_voca_cats_cache_v1';
+    const LOCAL_UPDATED_AT_KEY = 'jebi_voca_local_updated_at_v1';
+    const LAST_UID_KEY = 'jebi_voca_last_uid_v1';
+    const DARK_STORAGE_KEY = 'jebi_voca_dark_mode_v1';
+    const FONT_SCALE_STORAGE_KEY = 'jebi_voca_font_scale_v1';
+    const SINGLE_USE_AI_STORAGE_KEY = 'jebi_voca_single_use_ai_v1';
+    const PDF_INCLUDE_TEST_STORAGE_KEY = 'jebi_voca_pdf_include_test_v1';
+    const INAPP_BANNER_DISMISSED_KEY = 'jebi_voca_inapp_dismissed_v1';
+    const AUTH_KEEP_MODE_KEY = 'jebi_voca_auth_keep_mode_v1';
+    const AUTH_KEEP_UNTIL_KEY = 'jebi_voca_auth_keep_until_v1';
+    const DRIVE_TOKEN_STORAGE_KEY = 'jebi_voca_drive_token_v1';
+    const DRIVE_TOKEN_EXP_STORAGE_KEY = 'jebi_voca_drive_token_exp_v1';
+    const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
     const FONT_SCALE_MIN = 85;
     const FONT_SCALE_MAX = 125;
     const FONT_SCALE_STEP = 5;
-    const PDF_INCLUDE_TEST_STORAGE_KEY = 'gong_voca_gaeri_pdf_include_test_v1';
-    const SINGLE_USE_AI_STORAGE_KEY = 'gong_voca_gaeri_single_use_ai_v1';
-    const AUTH_KEEP_MODE_KEY = 'gong_voca_gaeri_auth_keep_mode_v1';
-    const AUTH_KEEP_UNTIL_KEY = 'gong_voca_gaeri_auth_keep_until_v1';
-    const LOCAL_UPDATED_AT_KEY = 'gong_voca_gaeri_local_updated_at_v1';
-    const LAST_UID_KEY = 'gong_voca_gaeri_last_uid_v1';
-    const INAPP_BANNER_DISMISSED_KEY = 'gong_voca_gaeri_inapp_banner_dismissed_v1';
-    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-    const FIREBASE_APP_ID = 'gong-voca-gaeri';
-    const WORDS_PER_CLOUD_CHUNK = 300;
-    const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-    const GDRIVE_TOKEN_STORAGE_KEY = 'gong_voca_gaeri_gdrive_token_v1';
-
-    function getStoredDriveAccessToken() {
-      try {
-        const raw = sessionStorage.getItem(GDRIVE_TOKEN_STORAGE_KEY);
-        if (!raw) return '';
-        const parsed = JSON.parse(raw);
-        if (parsed?.token && Number(parsed.expiresAt) > Date.now() + 30000) {
-          return String(parsed.token);
-        }
-      } catch (e) {}
-      return '';
-    }
-
-    function setStoredDriveAccessToken(token) {
-      try {
-        if (!token) {
-          sessionStorage.removeItem(GDRIVE_TOKEN_STORAGE_KEY);
-          return;
-        }
-        sessionStorage.setItem(
-          GDRIVE_TOKEN_STORAGE_KEY,
-          JSON.stringify({ token, expiresAt: Date.now() + 50 * 60 * 1000 })
-        );
-      } catch (e) {}
-    }
-
-    function validateSingleWordInputText(rawText) {
-      const text = String(rawText || '').replace(/\s+/g, ' ').trim();
-      if (!text) return '단어 또는 숙어를 입력해 주세요.';
-      if (text.length > 60) {
-        return '단어·숙어는 60자 이내로 입력해 주세요. (긴 문장은 분석할 수 없습니다)';
-      }
-      if (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(text)) {
-        return '한국어가 포함되어 있습니다. 영단어 또는 영어 숙어만 입력해 주세요.';
-      }
-      if (!/[a-zA-Z]/.test(text)) {
-        return '올바른 영단어 또는 영어 숙어를 입력해 주세요.';
-      }
-      const wordParts = text.split(/\s+/).filter(Boolean);
-      if (wordParts.length > 7) {
-        return '문장이 아닌 단어 또는 숙어(7단어 이내)를 입력해 주세요.';
-      }
-      if (/^[^a-zA-Z]+$/.test(text)) {
-        return '올바른 영단어를 입력해 주세요.';
-      }
-      return '';
-    }
-
-    async function loadUserVocabFromCloud(db, fsMod, uid) {
-      const mainRef = fsMod.doc(db, 'artifacts', FIREBASE_APP_ID, 'users', uid, 'vocabStore', 'main');
-      const mainSnap = await fsMod.getDoc(mainRef);
-      if (!mainSnap.exists()) {
-        return { exists: false, words: [], customCategories: [], updatedAt: 0 };
-      }
-      const data = mainSnap.data() || {};
-      const updatedAt = Number(data.updatedAt) || 0;
-      const customCategories = Array.isArray(data.customCategories)
-        ? data.customCategories.map((c) => String(c).trim()).filter(Boolean)
-        : [];
-
-      const chunkCount = Number(data.chunkCount) || 0;
-      if (chunkCount > 0) {
-        const chunkSnaps = await Promise.all(
-          Array.from({ length: chunkCount }, (_, i) =>
-            fsMod.getDoc(
-              fsMod.doc(db, 'artifacts', FIREBASE_APP_ID, 'users', uid, 'vocabStore', `chunk_${i}`)
-            )
-          )
-        );
-        const mergedRaw = [];
-        chunkSnaps.forEach((cSnap) => {
-          if (cSnap.exists()) {
-            const cData = cSnap.data() || {};
-            if (Array.isArray(cData.words)) mergedRaw.push(...cData.words);
-          }
-        });
-        return {
-          exists: true,
-          words: mergedRaw.map(normalizeWordItem).filter(Boolean),
-          customCategories,
-          updatedAt
-        };
-      }
-
-      const legacyWords = Array.isArray(data.words)
-        ? data.words.map(normalizeWordItem).filter(Boolean)
-        : [];
-      return { exists: true, words: legacyWords, customCategories, updatedAt };
-    }
-
-    async function saveUserVocabToCloud(db, fsMod, uid, wordsList, catsList, updatedAt) {
-      const chunks = [];
-      for (let i = 0; i < wordsList.length; i += WORDS_PER_CLOUD_CHUNK) {
-        chunks.push(wordsList.slice(i, i + WORDS_PER_CLOUD_CHUNK));
-      }
-
-      await Promise.all(
-        chunks.map((chunkWords, idx) => {
-          const cRef = fsMod.doc(
-            db,
-            'artifacts',
-            FIREBASE_APP_ID,
-            'users',
-            uid,
-            'vocabStore',
-            `chunk_${idx}`
-          );
-          return fsMod.setDoc(cRef, { index: idx, words: chunkWords, updatedAt });
-        })
-      );
-
-      const mainRef = fsMod.doc(db, 'artifacts', FIREBASE_APP_ID, 'users', uid, 'vocabStore', 'main');
-      const prevMainSnap = await fsMod.getDoc(mainRef).catch(() => null);
-      const prevChunkCount = prevMainSnap?.exists()
-        ? Number(prevMainSnap.data()?.chunkCount) || 0
-        : 0;
-
-      await fsMod.setDoc(mainRef, {
-        words: [],
-        chunkCount: chunks.length,
-        totalWords: wordsList.length,
-        customCategories: catsList,
-        updatedAt
-      });
-
-      if (prevChunkCount > chunks.length && typeof fsMod.deleteDoc === 'function') {
-        const staleDeletes = [];
-        for (let i = chunks.length; i < prevChunkCount; i++) {
-          const staleRef = fsMod.doc(
-            db,
-            'artifacts',
-            FIREBASE_APP_ID,
-            'users',
-            uid,
-            'vocabStore',
-            `chunk_${i}`
-          );
-          staleDeletes.push(fsMod.deleteDoc(staleRef).catch(() => {}));
-        }
-        await Promise.all(staleDeletes);
-      }
-    }
-
-    function detectInAppBrowser() {
-      try {
-        const ua = (navigator.userAgent || '').toLowerCase();
-        if (!ua) return '';
-        if (ua.includes('kakaotalk')) return '카카오톡';
-        if (ua.includes('naver')) return '네이버';
-        if (ua.includes('instagram')) return '인스타그램';
-        if (ua.includes('fban') || ua.includes('fbav')) return '페이스북';
-        if (ua.includes('line/')) return '라인';
-        if (ua.includes('daum')) return '다음';
-        if (ua.includes('everytime')) return '에브리타임';
-        if (ua.includes('band/')) return '밴드';
-        const isAndroidWebView = /; wv\)/.test(ua) || (/android/.test(ua) && /version\/[\d.]+/.test(ua) && !/chrome\/[\d.]+/.test(ua));
-        const isIosInApp = /(iphone|ipad|ipod)/.test(ua) && !/safari/.test(ua);
-        if (isAndroidWebView || isIosInApp) return '앱 내 브라우저';
-        return '';
-      } catch (e) {
-        return '';
-      }
-    }
-
-    function openInExternalBrowser() {
-      try {
-        const currentUrl = window.location.href;
-        const ua = (navigator.userAgent || '').toLowerCase();
-        const isAndroid = /android/.test(ua);
-
-        if (ua.includes('kakaotalk')) {
-          window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(currentUrl)}`;
-          return true;
-        }
-
-        if (isAndroid) {
-          const urlNoProto = currentUrl.replace(/^https?:\/\//i, '');
-          const fallbackEncoded = encodeURIComponent(currentUrl);
-          window.location.href = `intent://${urlNoProto}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallbackEncoded};end`;
-          return true;
-        }
-      } catch (e) {}
-      return false;
-    }
-
-    function copyTextToClipboardSafe(text) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        const ok = document.execCommand('copy');
-        ta.remove();
-        return ok;
-      } catch (e) {
-        return false;
-      }
-    }
 
     function safeStorageGet(key) {
       try {
@@ -560,9 +347,13 @@
       }
     }
 
-    function safeStorageSet(key, val) {
+    function safeStorageSet(key, value) {
       try {
-        window.localStorage.setItem(key, val);
+        if (value === null || value === undefined || value === '') {
+          window.localStorage.removeItem(key);
+        } else {
+          window.localStorage.setItem(key, String(value));
+        }
       } catch (e) {}
     }
 
@@ -572,29 +363,244 @@
       } catch (e) {}
     }
 
+    function setStoredDriveAccessToken(token) {
+      if (!token) {
+        safeStorageRemove(DRIVE_TOKEN_STORAGE_KEY);
+        safeStorageRemove(DRIVE_TOKEN_EXP_STORAGE_KEY);
+        return;
+      }
+      safeStorageSet(DRIVE_TOKEN_STORAGE_KEY, token);
+      safeStorageSet(DRIVE_TOKEN_EXP_STORAGE_KEY, String(Date.now() + 50 * 60 * 1000));
+    }
+
+    function getStoredDriveAccessToken() {
+      const token = safeStorageGet(DRIVE_TOKEN_STORAGE_KEY) || '';
+      const exp = Number(safeStorageGet(DRIVE_TOKEN_EXP_STORAGE_KEY)) || 0;
+      if (!token || (exp > 0 && Date.now() > exp)) {
+        return '';
+      }
+      return token;
+    }
+
     function isHostedNetlifyEnv() {
       try {
-        const host = (window.location.hostname || '').toLowerCase();
-        const proto = window.location.protocol || '';
-        if (proto !== 'https:' && proto !== 'http:') return false;
-        if (!host) return false;
-        if (host.endsWith('.netlify.app') || host.endsWith('.vercel.app')) return true;
-        const isPreviewOrLocal =
-          host === 'localhost' ||
-          host === '127.0.0.1' ||
-          host.includes('googleusercontent') ||
-          host.includes('usercontent') ||
-          host.includes('google') ||
-          host.includes('gstatic') ||
-          host.includes('webcontainer') ||
-          host.includes('stackblitz') ||
-          host.includes('codesandbox') ||
-          host.includes('sandbox') ||
-          host.includes('preview');
-        return !isPreviewOrLocal;
+        const host = String(window.location?.hostname || '').toLowerCase();
+        return Boolean(host) && host !== 'localhost' && host !== '127.0.0.1';
       } catch (e) {
         return false;
       }
+    }
+
+    function detectInAppBrowser() {
+      try {
+        const ua = String(navigator.userAgent || '');
+        if (/KAKAOTALK/i.test(ua)) return '카카오톡';
+        if (/NAVER\(inapp/i.test(ua) || /NaverSearchApp/i.test(ua)) return '네이버';
+        if (/Instagram/i.test(ua)) return '인스타그램';
+        if (/FBAN|FBAV|FB_IAB/i.test(ua)) return '페이스북';
+        if (/Line\//i.test(ua)) return '라인';
+        if (/DaumApps/i.test(ua)) return '다음';
+        if (/Everytime/i.test(ua)) return '에브리타임';
+        return '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function openInExternalBrowser() {
+      try {
+        const currentUrl = window.location.href;
+        const ua = String(navigator.userAgent || '');
+        if (/android/i.test(ua)) {
+          const withoutProto = currentUrl.replace(/^https?:\/\//i, '');
+          window.location.href = `intent://${withoutProto}#Intent;scheme=https;package=com.android.chrome;end`;
+          return true;
+        }
+        return false;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function copyTextToClipboardSafe(text) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).catch(() => {});
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return Boolean(ok);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function validateSingleWordInputText(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '단어나 숙어를 입력해 주세요.';
+      if (s.length > 80) return '입력 길이가 너무 깁니다. 80자 이내로 입력해 주세요.';
+      if (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(s)) {
+        return '영단어 또는 영어 숙어만 입력해 주세요.';
+      }
+      if (!/[a-zA-Z]/.test(s)) {
+        return '올바른 영단어 또는 영어 숙어를 입력해 주세요.';
+      }
+      return '';
+    }
+
+    const FIRESTORE_CHUNK_SIZE = 300;
+
+    async function saveUserVocabToCloud(db, fsMod, uid, wordsList, categoriesList, updatedAt = Date.now()) {
+      const safeWords = Array.isArray(wordsList) ? wordsList : [];
+      const safeCats = Array.isArray(categoriesList) ? categoriesList : [];
+      const mainRef = fsMod.doc(
+        db,
+        'artifacts',
+        FIREBASE_APP_ID,
+        'users',
+        uid,
+        'vocabStore',
+        'main'
+      );
+
+      let prevChunkCount = 0;
+      try {
+        const prevSnap = await fsMod.getDoc(mainRef);
+        if (prevSnap.exists()) {
+          prevChunkCount = Number(prevSnap.data()?.chunkCount) || 0;
+        }
+      } catch (e) {}
+
+      const chunks = [];
+      for (let i = 0; i < safeWords.length; i += FIRESTORE_CHUNK_SIZE) {
+        chunks.push(safeWords.slice(i, i + FIRESTORE_CHUNK_SIZE));
+      }
+
+      await Promise.all(
+        chunks.map((chunkItems, idx) => {
+          const chunkRef = fsMod.doc(
+            db,
+            'artifacts',
+            FIREBASE_APP_ID,
+            'users',
+            uid,
+            'vocabStore',
+            `chunk_${idx}`
+          );
+          return fsMod.setDoc(chunkRef, {
+            items: chunkItems,
+            updatedAt
+          });
+        })
+      );
+
+      await fsMod.setDoc(mainRef, {
+        totalWords: safeWords.length,
+        chunkCount: chunks.length,
+        customCategories: safeCats,
+        updatedAt
+      });
+
+      if (prevChunkCount > chunks.length && typeof fsMod.deleteDoc === 'function') {
+        const deleteTasks = [];
+        for (let idx = chunks.length; idx < prevChunkCount; idx++) {
+          const oldChunkRef = fsMod.doc(
+            db,
+            'artifacts',
+            FIREBASE_APP_ID,
+            'users',
+            uid,
+            'vocabStore',
+            `chunk_${idx}`
+          );
+          deleteTasks.push(fsMod.deleteDoc(oldChunkRef).catch(() => {}));
+        }
+        await Promise.all(deleteTasks);
+      }
+    }
+
+    async function loadUserVocabFromCloud(db, fsMod, uid) {
+      const mainRef = fsMod.doc(
+        db,
+        'artifacts',
+        FIREBASE_APP_ID,
+        'users',
+        uid,
+        'vocabStore',
+        'main'
+      );
+      const mainSnap = await fsMod.getDoc(mainRef);
+      if (!mainSnap.exists()) {
+        return {
+          exists: false,
+          words: [],
+          customCategories: [],
+          updatedAt: 0
+        };
+      }
+
+      const data = mainSnap.data() || {};
+      const chunkCount = Math.max(0, Number(data.chunkCount) || 0);
+      const customCategories = Array.isArray(data.customCategories)
+        ? data.customCategories.map((c) => String(c).trim()).filter(Boolean)
+        : [];
+      const updatedAt = Number(data.updatedAt) || 0;
+
+      if (chunkCount === 0) {
+        const legacyWords = Array.isArray(data.words)
+          ? data.words.map(normalizeWordItem).filter(Boolean)
+          : [];
+        return {
+          exists: true,
+          words: legacyWords,
+          customCategories,
+          updatedAt
+        };
+      }
+
+      const chunkSnaps = await Promise.all(
+        Array.from({ length: chunkCount }, (_, idx) => {
+          const chunkRef = fsMod.doc(
+            db,
+            'artifacts',
+            FIREBASE_APP_ID,
+            'users',
+            uid,
+            'vocabStore',
+            `chunk_${idx}`
+          );
+          return fsMod.getDoc(chunkRef);
+        })
+      );
+
+      const merged = [];
+      chunkSnaps.forEach((snap) => {
+        if (snap.exists()) {
+          const items = snap.data()?.items;
+          if (Array.isArray(items)) {
+            items.forEach((rawItem, idx) => {
+              const norm = normalizeWordItem(rawItem, idx);
+              if (norm) merged.push(norm);
+            });
+          }
+        }
+      });
+
+      return {
+        exists: true,
+        words: merged,
+        customCategories,
+        updatedAt
+      };
     }
 
     // =========================================================================
@@ -613,8 +619,8 @@
         },
         examples: [
           { en: 'The witness gave a clear account of the accident.', ko: '목격자는 사고에 대해 명확히 설명했다.' },
-          { en: 'Online sales account for half of the total revenue.', ko: '온라인 매출이 전체 수익의 절반을 차지한다.' },
-          { en: 'Please verify your account number before transferring funds.', ko: '송금하기 전에 계좌번호를 확인해 주세요.' }
+          { en: 'Online sales account for half of total revenue.', ko: '온라인 매출이 전체 수익의 절반을 차지한다.' },
+          { en: 'Please check your account number before transferring funds.', ko: '송금하기 전에 계좌번호를 확인해 주세요.' }
         ]
       },
       {
@@ -623,14 +629,14 @@
         meanings: ['수행하다', '이행하다', '실행하다'],
         practicalMeanings: [],
         related: {
-          syn: [{ w: 'execute', m: '실행하다' }, { w: 'implement', m: '이행하다' }, { w: 'conduct', m: '수행하다' }],
+          syn: [{ w: 'execute', m: '실행하다' }, { w: 'implement', m: '이행하다' }],
           ant: [{ w: 'abandon', m: '포기하다' }],
           der: []
         },
         examples: [
-          { en: 'The department carried out a thorough inspection.', ko: '부서는 철저한 점검을 수행했다.' },
-          { en: 'Employees must carry out the updated safety procedures.', ko: '직원들은 개정된 안전 절차를 이행해야 한다.' },
-          { en: 'The committee will carry out the reform plan next month.', ko: '위원회는 다음 달 개혁안을 실행할 것이다.' }
+          { en: 'The agency carried out a thorough inspection.', ko: '기관은 철저한 점검을 수행했다.' },
+          { en: 'Staff must carry out the new safety rules.', ko: '직원들은 새 안전 규칙을 이행해야 한다.' },
+          { en: 'The committee will carry out the reform next month.', ko: '위원회는 다음 달 개혁을 실행할 것이다.' }
         ]
       },
       {
@@ -639,14 +645,14 @@
         meanings: ['맡기다', '놓다', '침전물'],
         practicalMeanings: ['예금', '보증금', '입금하다'],
         related: {
-          syn: [{ w: 'place', m: '놓다' }],
+          syn: [],
           ant: [{ w: 'withdraw', m: '인출하다' }],
           der: [{ w: 'depositor', m: '예금주' }]
         },
         examples: [
-          { en: 'Tenants must pay a security deposit before moving in.', ko: '세입자는 입주 전에 보증금을 납부해야 한다.' },
-          { en: 'You can deposit cash directly at the automated teller.', ko: '자동화기기에서 현금을 직접 입금할 수 있다.' },
-          { en: 'The river left rich mineral deposits along the valley.', ko: '강은 계곡을 따라 풍부한 광물 침전물을 남겼다.' }
+          { en: 'Tenants must pay a security deposit before moving in.', ko: '세입자는 입주 전에 보증금을 내야 한다.' },
+          { en: 'You can deposit cash at the automated teller.', ko: '자동화기기에서 현금을 입금할 수 있다.' },
+          { en: 'The river left rich mineral deposits in the valley.', ko: '강은 계곡에 풍부한 광물 침전물을 남겼다.' }
         ]
       },
       {
@@ -655,14 +661,14 @@
         meanings: ['단념시키다', '막다', '저지하다'],
         practicalMeanings: [],
         related: {
-          syn: [{ w: 'discourage', m: '단념시키다' }, { w: 'prevent', m: '막다' }],
+          syn: [{ w: 'discourage', m: '단념시키다' }, { w: 'impede', m: '방해하다' }],
           ant: [{ w: 'encourage', m: '장려하다' }],
           der: [{ w: 'deterrent', m: '억제책' }]
         },
         examples: [
-          { en: 'Strict penalties help deter illegal activities.', ko: '엄격한 처벌은 불법 행위를 억제하는 데 도움이 된다.' },
+          { en: 'Strict penalties help deter illegal acts.', ko: '엄격한 처벌은 불법 행위를 억제하는 데 도움이 된다.' },
           { en: 'Bad weather did not deter them from traveling.', ko: '악천후도 그들의 여행을 막지 못했다.' },
-          { en: 'Security cameras are installed to deter theft at the branch.', ko: '지점 내 절도를 막기 위해 보안 카메라가 설치되어 있다.' }
+          { en: 'Cameras were installed to deter theft at the branch.', ko: '지점 내 절도를 막기 위해 카메라가 설치되었다.' }
         ]
       },
       {
@@ -676,9 +682,9 @@
           der: []
         },
         examples: [
-          { en: 'Policyholders pay a monthly premium for coverage.', ko: '보험 계약자는 보장을 위해 매월 보험료를 납부한다.' },
-          { en: 'Customers are willing to pay a premium for reliability.', ko: '고객들은 신뢰성을 위해 웃돈을 지불할 의향이 있다.' },
-          { en: 'The store specializes in premium organic tea.', ko: '그 상점은 고급 유기농 차를 전문으로 취급한다.' }
+          { en: 'Policyholders pay a monthly premium for coverage.', ko: '보험 계약자는 보장을 위해 매월 보험료를 낸다.' },
+          { en: 'Customers pay a premium for high reliability.', ko: '고객들은 높은 신뢰성을 위해 웃돈을 지불한다.' },
+          { en: 'The shop sells premium organic green tea.', ko: '그 상점은 고급 유기농 녹차를 판매한다.' }
         ]
       },
       {
@@ -687,12 +693,12 @@
         meanings: ['청구하다', '배상을 신청하다'],
         practicalMeanings: [],
         related: {
-          syn: [{ w: 'claim', m: '청구하다' }, { w: 'apply for', m: '신청하다' }],
+          syn: [{ w: 'claim', m: '청구하다' }],
           ant: [],
           der: []
         },
         examples: [
-          { en: 'Passengers may file a claim for lost baggage within seven days.', ko: '승객은 7일 이내에 분실 수하물에 대한 배상을 청구할 수 있다.' },
+          { en: 'Passengers may file a claim for lost baggage.', ko: '승객은 분실 수하물에 대한 배상을 청구할 수 있다.' },
           { en: 'He filed a claim after the storm damaged his roof.', ko: '그는 폭풍으로 지붕이 파손된 뒤 보상을 청구했다.' },
           { en: 'Keep your receipts if you plan to file a claim.', ko: '청구할 예정이라면 영수증을 보관해 두세요.' }
         ]
@@ -705,12 +711,12 @@
         related: {
           syn: [{ w: 'accelerate', m: '가속하다' }, { w: 'facilitate', m: '촉진하다' }],
           ant: [{ w: 'delay', m: '지연시키다' }, { w: 'impede', m: '방해하다' }],
-          der: [{ w: 'expeditious', m: '신속한' }]
+          der: []
         },
         examples: [
           { en: 'Digital forms helped expedite the approval process.', ko: '전자 서식은 승인 절차를 신속히 처리하는 데 도움이 되었다.' },
-          { en: 'Additional staff were assigned to expedite delivery.', ko: '배송을 촉진하기 위해 추가 인력이 배치되었다.' },
-          { en: 'Please submit all documents early to expedite review.', ko: '심사를 신속히 진행할 수 있도록 서류를 미리 제출해 주세요.' }
+          { en: 'Extra staff were assigned to expedite delivery.', ko: '배송을 촉진하기 위해 추가 인력이 배치되었다.' },
+          { en: 'Please submit documents early to expedite review.', ko: '심사를 신속히 진행하도록 서류를 미리 제출해 주세요.' }
         ]
       },
       {
@@ -719,13 +725,13 @@
         meanings: ['정직', '청렴', '온전함'],
         practicalMeanings: ['무결성'],
         related: {
-          syn: [{ w: 'honesty', m: '정직' }, { w: 'probity', m: '청렴' }],
-          ant: [{ w: 'corruption', m: '부패' }, { w: 'dishonesty', m: '부정직' }],
+          syn: [{ w: 'honesty', m: '정직' }],
+          ant: [{ w: 'corruption', m: '부패' }],
           der: [{ w: 'integrate', m: '통합하다' }]
         },
         examples: [
-          { en: 'Public officials are expected to maintain high integrity.', ko: '공직자는 높은 청렴성을 유지해야 한다.' },
-          { en: 'Regular checks preserve the integrity of customer data.', ko: '정기 점검은 고객 데이터의 무결성을 보존한다.' },
+          { en: 'Public officials must maintain high integrity.', ko: '공직자는 높은 청렴성을 유지해야 한다.' },
+          { en: 'Regular checks protect the integrity of customer data.', ko: '정기 점검은 고객 데이터의 무결성을 보호한다.' },
           { en: 'Her reputation was built on fairness and integrity.', ko: '그녀의 평판은 공정함과 정직을 바탕으로 쌓였다.' }
         ]
       },
@@ -735,14 +741,14 @@
         meanings: ['간소화하다', '효율화하다', '합리화하다'],
         practicalMeanings: [],
         related: {
-          syn: [{ w: 'simplify', m: '단순화하다' }, { w: 'rationalize', m: '합리화하다' }],
+          syn: [{ w: 'simplify', m: '단순화하다' }],
           ant: [{ w: 'complicate', m: '복잡하게 하다' }],
           der: []
         },
         examples: [
           { en: 'The new portal streamlined civil complaint handling.', ko: '새 포털은 민원 처리를 간소화했다.' },
-          { en: 'Management streamlined procedures to cut waiting times.', ko: '경영진은 대기 시간을 줄이기 위해 절차를 효율화했다.' },
-          { en: 'Automated sorting streamlined the entire logistics network.', ko: '자동 분류 시스템은 전체 물류망을 합리화했다.' }
+          { en: 'Management streamlined procedures to cut wait times.', ko: '경영진은 대기 시간을 줄이기 위해 절차를 효율화했다.' },
+          { en: 'Automated sorting streamlined the logistics network.', ko: '자동 분류 시스템은 물류망을 효율화했다.' }
         ]
       },
       {
@@ -752,13 +758,13 @@
         practicalMeanings: ['관할권이 있는'],
         related: {
           syn: [{ w: 'capable', m: '유능한' }, { w: 'proficient', m: '능숙한' }],
-          ant: [{ w: 'incompetent', m: '무능한' }, { w: 'inept', m: '서투른' }],
+          ant: [{ w: 'incompetent', m: '무능한' }],
           der: [{ w: 'competence', m: '능력, 권한' }]
         },
         examples: [
-          { en: 'She proved to be a highly competent project leader.', ko: '그녀는 매우 유능한 프로젝트 리더임이 입증되었다.' },
+          { en: 'She proved to be a competent project leader.', ko: '그녀는 유능한 프로젝트 리더임이 입증되었다.' },
           { en: 'Disputes must be filed with the competent authority.', ko: '분쟁은 관할 당국에 제기되어야 한다.' },
-          { en: 'Training ensures staff remain competent in new software.', ko: '교육은 직원들이 새 소프트웨어에 능숙하도록 보장한다.' }
+          { en: 'Training keeps staff competent in new systems.', ko: '교육은 직원들이 새 시스템에 능숙하도록 유지한다.' }
         ]
       }
     ].map((item, idx) => ({
@@ -1416,8 +1422,8 @@
 - pm(실무 뜻): **단어 그 자체**가 우체국 우편·물류 또는 금융·예금·보험·행정·법무 실무에서 독립된 전문 용어로 쓰일 때만 수록하세요.
   * 좋은 예시(O): account → ["계좌", "예금"], deposit → ["예금", "보증금", "입금하다"], premium → ["보험료", "할증료"], surface → ["육로", "일반 우편"], competent → ["관할권이 있는"]
   * 절대 금지(X): surface를 "우편물 겉면"으로 적는 것처럼, 일반 기본 뜻("겉면")에 '우편물·창구·고객' 같은 업무 단어를 억지로 끼워 넣어 합성 구문을 만드는 행위는 엄격히 금지! 또한 m(핵심 뜻)과 의미·뉘앙스가 같거나 비슷한 뜻도 엄격히 배제(해당 없으면 반드시 []).
-- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 9급 공무원·계리직 기출 빈출 어휘 우선으로 분류별 최대 3개까지만 엄선. 기초 중학 어휘와 시험에 안 나오는 지엽적·희귀 어휘는 배제하고, 적합한 어휘가 없으면 억지로 채우지 말고 [] 반환. 각 m에도 괄호 없이 핵심 뜻만 표기.
-- ex: [{en,ko}] 3개 — 9급 공무원 독해·어휘 문제 수준의 자연스러운 문장 3개를 구성하되, 일반 공무원 독해 문장과 우체국·계리직 실무 문맥 예문이 균형을 이루도록 구성(특히 pm이 1개 이상 존재하면 최소 1개는 그 실무 뜻이 실제로 쓰인 문맥 예문과 해석 포함). 해석(ko)은 평문("~다", "~했다") 기본, 명령·요청문만 대화체("~주세요", "~하세요") 사용.
+- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 9급 공무원·우체국 계리직 기출 최빈출·필수 암기 어휘(S급·A급 우선순위)만 분류별 0~3개(최대 3개)로 엄격히 선별하세요. 시험 출제 우선순위가 낮은 어휘, 너무 쉬운 기초 중학 어휘, 지엽적·희귀 어휘는 과감히 제외하고, 반드시 외워야 할 핵심 시험 어휘가 없으면 억지로 채우지 말고 [] 반환. 각 m에도 괄호 없이 핵심 뜻만 표기.
+- ex: [{en,ko}] 3개 — 기존보다 15~20% 더 간결하게, 영어 문장(en)은 핵심 구조가 한눈에 들어오는 7~11단어 내외의 짧고 명확한 문장으로 구성하세요(불필요한 수식어구·긴 종속절 금지). 일반 공무원 독해 문장과 우체국·계리직 실무 문맥 예문이 균형을 이루도록 구성하되(특히 pm이 1개 이상 존재하면 최소 1개는 그 실무 뜻이 실제로 쓰인 문맥 예문과 해석 포함), 해석(ko)은 간결한 평문("~다", "~했다") 기본, 명령·요청문만 대화체("~주세요", "~하세요") 사용.
 
 형식:
 {"nt":"none","nm":"","w":"...","p":false,"ph":"/.../","et":"...","m":["..."],"pm":[],"r":{"syn":[],"ant":[],"der":[]},"ex":[{"en":"...","ko":"..."}]}`;
@@ -1639,8 +1645,8 @@
 - w: 표제어, p: 숙어면 true / 단어면 false, ph: IPA 발음기호.
 - et(어원): 단어의 실제 형태소 개수(2개 또는 3개 이상)에 맞게 "형태소1(뜻) + 형태소2(뜻) (+ 형태소3(뜻)) → 맥락 연결 풀이" 형태로만 작성하고, '→' 뒤에 사전 핵심 뜻을 다시 반복하지 말 것(예: ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄, in-(아닌) + teg(건드리다) + -rity(상태) → 외부에 훼손되지 않은 온전한 상태). 서술형 문장 및 고대·로마·그리스어 표기 금지, 부자연스러우면 "".
 - m(핵심 뜻): 실무 뜻과 별개로 공무원·계리직 기출 빈출도·중요도 기준 시험 핵심 뜻 1~3개(지엽 뜻·괄호 부가 설명 금지), pm(실무 뜻): 단어 그 자체가 우체국·금융·보험·계리직 독립 전문 용어로 쓰일 때만 수록(예: account→계좌·예금, deposit→예금·보증금, surface→육로·일반 우편). 일반 뜻에 '우편물·창구'를 억지로 붙인 합성 구문(예: surface를 '우편물 겉면'으로 적기) 및 m과 의미·뉘앙스가 겹치는 뜻은 엄격히 배제(없으면 []).
-- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 공무원·계리직 기출 빈출 어휘 우선 분류별 최대 3개(기초·지엽 단어 배제, 없으면 []).
-- ex: [{en,ko}] 3개(평문 기본, 명령·요청만 대화체). 일반 공무원 독해 문장과 우체국·계리직 실무 문맥 예문이 균형을 이루도록 구성하며, 실무 뜻(pm)이 1개 이상 있으면 최소 1개는 반드시 그 실무 뜻이 실제로 쓰인 문맥 예문을 포함.`;
+- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 9급 공무원·계리직 기출 최빈출·필수 암기 어휘(S급·A급 우선순위)만 분류별 0~3개(최대 3개)로 엄격히 선별. 출제 우선순위가 낮은 어휘·기초 중학 어휘·지엽 어휘는 제외하고, 필수 시험 어휘가 없으면 억지로 채우지 말고 [] 반환.
+- ex: [{en,ko}] 3개 — 기존보다 15~20% 더 간결하게, 영어(en)는 7~11단어 내외의 짧고 핵심적인 문장으로 작성(긴 수식어구 배제, 평문 기본, 명령·요청만 대화체). 일반 공무원 문맥과 우체국·계리직 실무 문맥 예문이 균형을 이루도록 구성하며, 실무 뜻(pm)이 1개 이상 있으면 최소 1개는 그 실무 뜻이 실제로 쓰인 문맥 예문을 포함.`;
 
           const matchedInChunk = new Set();
 
@@ -3198,7 +3204,7 @@
             safeStorageSet(AUTH_KEEP_MODE_KEY, 'session');
             safeStorageSet(AUTH_KEEP_UNTIL_KEY, '');
           }
-          const result = await authMod.signInWithPopup(auth, provider); // 로그인 성공 이벤트
+          const result = await authMod.signInWithPopup(auth, provider);
           const cred = authMod.GoogleAuthProvider.credentialFromResult(result);
           if (cred?.accessToken) {
             setStoredDriveAccessToken(cred.accessToken);
@@ -3594,9 +3600,9 @@
           return [...brandNew, ...updatedBase];
         });
 
-        window.trackJebiEvent?.('word_bulk_import', { word_count: finalIncoming.length }); // 일괄 등록 완료 이벤트 (word_bulk_import)
         resetBulkModalState();
         setIsBulkOpen(false);
+        window.trackJebiEvent?.('word_bulk_import', { word_count: finalIncoming.length });
         showToast(
           finalIncoming.length === 0
             ? '등록된 새 단어가 없습니다.'
@@ -3970,7 +3976,7 @@
         setIsAnalyzing(true);
         try {
           const analyzed = await analyzeSingleWordAI(raw);
-          window.trackJebiEvent?.('word_analyze', { is_valid: !analyzed?._invalid }); // 단건 단어 분석 이벤트 (word_analyze)
+          window.trackJebiEvent?.('word_analyze', { is_valid: !analyzed?._invalid });
           if (analyzed?._invalid) {
             showToast(
               analyzed._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
@@ -5022,8 +5028,8 @@
           }
         }
 
-        window.trackJebiEvent?.('study_start', { card_count: selected.length }); // 학습 시작 이벤트 (study_start)
         setTestShowDetail(false);
+        window.trackJebiEvent?.('study_start', { card_count: selected.length });
         setTestSession({
           queue: selected,
           index: 0,
@@ -5061,7 +5067,7 @@
             const nextResults = { ...prev.results, [activeTestWord.id]: known };
             const nextIndex = prev.index + 1;
             if (nextIndex >= prev.queue.length) {
-              window.trackJebiEvent?.('study_complete', { total_cards: prev.queue.length }); // 학습 완료 (study_complete)
+              window.trackJebiEvent?.('study_complete', { total_cards: prev.queue.length });
               if (!fbUserRef.current) {
                 showToast('미리보기 체험 완료 (로그인 후 학습 기록이 저장됩니다)');
               }
@@ -5521,8 +5527,8 @@
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-            window.trackJebiEvent?.('pdf_generate', { word_count: targetList.length, include_test: pdfIncludeTest }); // PDF 생성 완료 이벤트 (pdf_generate)
             setIsPdfModalOpen(false);
+            window.trackJebiEvent?.('pdf_generate', { word_count: targetList.length, include_test: pdfIncludeTest });
             showToast(`PDF 파일(${pageEls.length}페이지)이 다운로드되었습니다.`);
           } catch (err) {
             console.error('PDF 생성 오류:', err);
@@ -5582,7 +5588,7 @@
         },
         {
           title: '6. 홈 화면에 앱 추가 (바탕화면 아이콘 설치)',
-          body: '기본 브라우저(Chrome · Safari)로 접속한 상태에서 바탕화면 아이콘으로 추가하면 주소창 없는 전체 화면 앱으로 쾌적하게 실행됩니다.\n• 갤럭시(Android): Chrome 우측 상단 [⋮] 메뉴 → [설치 및 바로가기 만들기]\n• 아이폰(iOS): Safari 하단 [공유 □↑] 버튼 → [홈 화면에 추가]'
+          body: '기본 브라우저(Chrome · Safari)로 접속한 상태에서 바탕화면 아이콘으로 추가하면 주소창 없는 전체 화면 앱으로 쾌적하게 실행됩니다.\n• 갤럭시(Android): Chrome 우측 상단 [⋮] 메뉴 → [홈 화면에 추가] 또는 [앱 설치]\n• 아이폰(iOS): Safari 하단 [공유 □↑] 버튼 → [홈 화면에 추가]'
         }
       ];
 
@@ -6016,7 +6022,7 @@
 
                 {/* 최하단 버전 및 업데이트 단순 텍스트 통합 */}
                 <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] leading-none text-slate-400 dark:text-slate-500 font-medium">
-                  <span className="select-none">v2026.12.12.34</span>
+                  <span className="select-none">v2026.12.12.37</span>
                   <span aria-hidden="true">·</span>
                   <button
                     type="button"
