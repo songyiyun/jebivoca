@@ -104,8 +104,8 @@ module.exports = async function handler(req, res) {
           { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 7000 }
         ]
       : [
-          { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 5500 },
-          { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 7500 }
+          { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 11500 },
+          { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 3000 }
         ];
 
     let lastStatus = 502;
