@@ -1,12 +1,17 @@
 /**
  * 제비단어 (JebiVoca) - Vercel Serverless Gemini Proxy (/api/gemini)
- * - 단건 분석 및 재분석 속도 최적화: gemini-3.5-flash-lite 1차 호출로 2~3초 내 즉시 응답합니다.
- * - 일괄 분석은 gemini-3.5-flash-lite 1차 호출 후 gemini-3-flash-preview 폴백을 사용합니다.
- * - JSON 응답 요청 시 구문 유효성 및 길이 잘림(MAX_TOKENS)을 검증해 불완전한 응답은 다음 모델로 전환합니다.
+ * - 1차 모델: gemini-3.5-flash-lite (503 일시 과부하 및 지연 시 1.2초 간격 최대 3회 자동 재시도)
+ * - 2차 모델: gemini-3-flash-preview 폴백 (thinkingConfig 비활성화, JSON 무결성 및 MAX_TOKENS 검증)
+ * - Firebase ID 토큰 검증으로 인증된 사용자 요청만 처리합니다.
  */
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', 'https://jebivoca.vercel.app');
+  const origin = String(req.headers?.origin || '');
+  const allowedOrigin =
+    origin && (origin === 'https://jebivoca.vercel.app' || /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin))
+      ? origin
+      : 'https://jebivoca.vercel.app';
+  res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -82,7 +87,7 @@ module.exports = async function handler(req, res) {
 
     const requestedMaxTokens = Number(body?.generationConfig?.maxOutputTokens);
     const isBatchRequest = Number.isFinite(requestedMaxTokens) && requestedMaxTokens >= 3000;
-    const OVERALL_DEADLINE_MS = isBatchRequest ? 22000 : 15000;
+    const OVERALL_DEADLINE_MS = 22000;
 
     const safeMaxTokens =
       Number.isFinite(requestedMaxTokens) && requestedMaxTokens > 0
@@ -105,97 +110,127 @@ module.exports = async function handler(req, res) {
         ]
       : [
           { name: 'gemini-3.5-flash-lite', useThinkingZero: false, maxWaitMs: 11500 },
-          { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 3000 }
+          { name: 'gemini-3-flash-preview', useThinkingZero: true, maxWaitMs: 3500 }
         ];
 
     let lastStatus = 502;
     const triedErrors = [];
 
     for (const modelSpec of models) {
-      const remainingMs = OVERALL_DEADLINE_MS - (Date.now() - startTime);
-      if (remainingMs < 2000) break;
+      const maxAttemptsForModel = modelSpec.name === 'gemini-3.5-flash-lite' ? 3 : 1;
 
-      const attemptTimeout = Math.min(modelSpec.maxWaitMs, remainingMs);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        modelSpec.name
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      for (let attempt = 0; attempt < maxAttemptsForModel; attempt++) {
+        const remainingMs = OVERALL_DEADLINE_MS - (Date.now() - startTime);
+        if (remainingMs < 2000) break;
 
-      const modelGenConfig = modelSpec.useThinkingZero
-        ? { ...baseGenerationConfig, thinkingConfig: { thinkingBudget: 0 } }
-        : { ...baseGenerationConfig };
+        if (attempt > 0) {
+          const retryDelayMs = modelSpec.name === 'gemini-3.5-flash-lite' ? 1200 : 400;
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
 
-      const requestPayload = {
-        ...body,
-        contents,
-        generationConfig: modelGenConfig
-      };
+        const updatedRemainingMs = OVERALL_DEADLINE_MS - (Date.now() - startTime);
+        if (updatedRemainingMs < 2000) break;
 
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timerId = controller ? setTimeout(() => controller.abort(), attemptTimeout) : null;
+        const attemptTimeout = Math.min(modelSpec.maxWaitMs, updatedRemainingMs);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          modelSpec.name
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestPayload),
-          signal: controller ? controller.signal : undefined
-        });
-        if (timerId) clearTimeout(timerId);
+        const modelGenConfig = modelSpec.useThinkingZero
+          ? { ...baseGenerationConfig, thinkingConfig: { thinkingBudget: 0 } }
+          : { ...baseGenerationConfig };
 
-        const rawText = await response.text();
-        let data = {};
+        const requestPayload = {
+          ...body,
+          contents,
+          generationConfig: modelGenConfig
+        };
+
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), attemptTimeout) : null;
+
         try {
-          data = rawText ? JSON.parse(rawText) : {};
-        } catch (parseErr) {
-          data = { error: { message: `AI 응답 JSON 파싱 실패 (HTTP ${response.status})` } };
-        }
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(requestPayload),
+            signal: controller ? controller.signal : undefined
+          });
+          if (timerId) clearTimeout(timerId);
 
-        const hasCandidates = Array.isArray(data?.candidates) && data.candidates.length > 0;
-        const finishReason = String(data?.candidates?.[0]?.finishReason || '');
-        let isValidJsonIfRequested = true;
-
-        if (response.ok && hasCandidates && baseGenerationConfig.responseMimeType === 'application/json') {
-          const parts = data?.candidates?.[0]?.content?.parts || [];
-          const rawJsonText = parts
-            .filter((p) => !p.thought && typeof p.text === 'string')
-            .map((p) => p.text)
-            .join('')
-            .trim();
+          const rawText = await response.text();
+          let data = {};
           try {
-            if (!rawJsonText || finishReason === 'MAX_TOKENS') throw new Error('incomplete_json');
-            JSON.parse(rawJsonText);
-          } catch (e) {
-            isValidJsonIfRequested = false;
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch (parseErr) {
+            data = { error: { message: `AI 응답 JSON 파싱 실패 (HTTP ${response.status})` } };
           }
-        }
 
-        if (response.ok && hasCandidates && isValidJsonIfRequested) {
-          return res.status(200).json(data);
-        }
+          const hasCandidates = Array.isArray(data?.candidates) && data.candidates.length > 0;
+          const finishReason = String(data?.candidates?.[0]?.finishReason || '');
+          let isValidJsonIfRequested = true;
 
-        lastStatus = response.ok ? 502 : response.status;
-        let errMsg =
-          data?.error?.message ||
-          (!hasCandidates
-            ? 'AI 후보 응답이 비어 있습니다.'
-            : !isValidJsonIfRequested
-            ? 'AI 응답 JSON이 불완전합니다.'
-            : `HTTP ${response.status}`);
-        if (
-          response.status === 403 ||
-          String(errMsg).toLowerCase().includes('permission denied')
-        ) {
-          errMsg = `API 키 권한 오류(403): ${errMsg}`;
+          if (response.ok && hasCandidates && baseGenerationConfig.responseMimeType === 'application/json') {
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            const rawJsonText = parts
+              .filter((p) => !p.thought && typeof p.text === 'string')
+              .map((p) => p.text)
+              .join('')
+              .trim();
+            try {
+              if (!rawJsonText || finishReason === 'MAX_TOKENS') throw new Error('incomplete_json');
+              JSON.parse(rawJsonText);
+            } catch (e) {
+              isValidJsonIfRequested = false;
+            }
+          }
+
+          if (response.ok && hasCandidates && isValidJsonIfRequested) {
+            return res.status(200).json(data);
+          }
+
+          lastStatus = response.ok ? 502 : response.status;
+          let errMsg =
+            data?.error?.message ||
+            (!hasCandidates
+              ? 'AI 후보 응답이 비어 있습니다.'
+              : !isValidJsonIfRequested
+              ? 'AI 응답 JSON이 불완전합니다.'
+              : `HTTP ${response.status}`);
+          if (
+            response.status === 403 ||
+            String(errMsg).toLowerCase().includes('permission denied')
+          ) {
+            errMsg = `API 키 권한 오류(403): ${errMsg}`;
+          }
+
+          const isRetryableTransient =
+            response.status === 503 ||
+            response.status === 502 ||
+            response.status === 504 ||
+            !isValidJsonIfRequested;
+
+          if (isRetryableTransient && attempt + 1 < maxAttemptsForModel) {
+            continue;
+          }
+
+          triedErrors.push(`${modelSpec.name}(${response.status}): ${errMsg}`);
+          break;
+        } catch (fetchErr) {
+          if (timerId) clearTimeout(timerId);
+          const isTimeout = fetchErr?.name === 'AbortError' || fetchErr?.name === 'TimeoutError';
+          lastStatus = isTimeout ? 504 : 502;
+          const errMsg = isTimeout
+            ? 'AI 서버 응답이 지연되었습니다. 잠시 후 다시 시도해 주세요.'
+            : fetchErr?.message || '연결 오류';
+
+          if (attempt + 1 < maxAttemptsForModel) {
+            continue;
+          }
+
+          triedErrors.push(`${modelSpec.name}(${lastStatus}): ${errMsg}`);
+          break;
         }
-        triedErrors.push(`${modelSpec.name}(${response.status}): ${errMsg}`);
-      } catch (fetchErr) {
-        if (timerId) clearTimeout(timerId);
-        const isTimeout = fetchErr?.name === 'AbortError' || fetchErr?.name === 'TimeoutError';
-        lastStatus = isTimeout ? 504 : 502;
-        const errMsg = isTimeout
-          ? 'AI 서버 응답이 지연되었습니다. 잠시 후 다시 시도해 주세요.'
-          : fetchErr?.message || '연결 오류';
-        triedErrors.push(`${modelSpec.name}(${lastStatus}): ${errMsg}`);
       }
     }
 
