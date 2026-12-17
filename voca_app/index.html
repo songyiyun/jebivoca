@@ -1786,12 +1786,23 @@ ${COMMON_EXAM_VOCAB_RULES}`;
             arr.forEach((rawEntry, i) => {
               const rawOrig = String(rawEntry?.orig || '').trim();
               const rawWord = String(rawEntry?.w || rawEntry?.word || '').trim();
+              const findUnmatched = (target) =>
+                target
+                  ? chunk.find(
+                      (c) =>
+                        c.toLowerCase() === target.toLowerCase() &&
+                        !matchedInChunk.has(c.toLowerCase())
+                    )
+                  : null;
               const matchedInput =
-                (rawOrig && chunk.find((c) => c.toLowerCase() === rawOrig.toLowerCase())) ||
-                (rawWord && chunk.find((c) => c.toLowerCase() === rawWord.toLowerCase())) ||
-                chunk[i] ||
-                rawOrig ||
-                rawWord;
+                findUnmatched(rawOrig) ||
+                findUnmatched(rawWord) ||
+                (!rawOrig &&
+                arr.length === chunk.length &&
+                chunk[i] &&
+                !matchedInChunk.has(chunk[i].toLowerCase())
+                  ? chunk[i]
+                  : null);
               if (!matchedInput) return;
 
               const rawNt = String(rawEntry?.nt || 'none').trim().toLowerCase();
@@ -1851,41 +1862,45 @@ ${COMMON_EXAM_VOCAB_RULES}`;
             if (!firstErrorMsg && e?.message) firstErrorMsg = e.message;
           }
 
-          const remainingWords = chunk.filter((fw) => !matchedInChunk.has(fw.toLowerCase()));
+                   const remainingWords = chunk.filter((fw) => !matchedInChunk.has(fw.toLowerCase()));
           if (remainingWords.length > 0) {
-            await Promise.all(
-              remainingWords.map(async (fw, i) => {
-                try {
-                  const singleItem = await analyzeSingleWordAI(fw, assignedCategories);
-                  if (singleItem?._invalid) {
-                    results.push({
-                      id: `w-inv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
-                      word: fw,
-                      _origWord: fw,
-                      _invalid: true,
-                      _notice: singleItem._notice
-                    });
-                    return;
+            for (let rIdx = 0; rIdx < remainingWords.length; rIdx += 2) {
+              const pair = remainingWords.slice(rIdx, rIdx + 2);
+              await Promise.all(
+                pair.map(async (fw, offset) => {
+                  const i = rIdx + offset;
+                  try {
+                    const singleItem = await analyzeSingleWordAI(fw, assignedCategories);
+                    if (singleItem?._invalid) {
+                      results.push({
+                        id: `w-inv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+                        word: fw,
+                        _origWord: fw,
+                        _invalid: true,
+                        _notice: singleItem._notice
+                      });
+                      return;
+                    }
+                    if (singleItem) {
+                      const isTypo =
+                        singleItem._notice?.type === 'typo' &&
+                        singleItem.word &&
+                        singleItem.word.toLowerCase() !== fw.toLowerCase();
+                      results.push({
+                        ...singleItem,
+                        word: isTypo ? singleItem.word : fw,
+                        _origWord: fw,
+                        _correctedWord: isTypo ? singleItem.word : undefined
+                      });
+                      return;
+                    }
+                  } catch (singleErr) {
+                    if (!firstErrorMsg && singleErr?.message) firstErrorMsg = singleErr.message;
                   }
-                  if (singleItem) {
-                    const isTypo =
-                      singleItem._notice?.type === 'typo' &&
-                      singleItem.word &&
-                      singleItem.word.toLowerCase() !== fw.toLowerCase();
-                    results.push({
-                      ...singleItem,
-                      word: isTypo ? singleItem.word : fw,
-                      _origWord: fw,
-                      _correctedWord: isTypo ? singleItem.word : undefined
-                    });
-                    return;
-                  }
-                } catch (singleErr) {
-                  if (!firstErrorMsg && singleErr?.message) firstErrorMsg = singleErr.message;
-                }
-                failedWordCount += 1;
-              })
-            );
+                  failedWordCount += 1;
+                })
+              );
+            }
           }
 
           doneCount = Math.min(items.length, doneCount + chunk.length);
@@ -3794,7 +3809,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
 
             aiTargets.forEach((t, i) => {
               const mergedRowCats = Array.from(new Set([...(t.categories || []), ...assignedCats]));
-              const aiItem = aiByOrig.get(t.word.toLowerCase()) || aiResults[i];
+              const aiItem = aiByOrig.get(t.word.toLowerCase()) || null;
               if (!aiItem) {
                 const fallback = normalizeWordItem({
                   id: `w-bulk-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
