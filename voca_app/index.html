@@ -1496,10 +1496,8 @@ function buildAINoticeMessage(noticeType, correctedWord = '', isBatch = false) {
 - w: 표제어, p: 숙어면 true / 단어면 false, ph: IPA 발음기호.
 - et(어원): 실제 형태소 개수에 맞게 "형태소1(뜻) + 형태소2(뜻) → 맥락 연결 풀이" 형식으로만 작성(예: ac-(~쪽으로) + count(세다) → 수치를 맞춰 내역을 따져봄). '→' 뒤에 핵심 뜻 단순 반복, 서술형 문장, 라틴·그리스·고대어 표기 금지. 분해가 부자연스러우면 "".
 - m(핵심 뜻): 사전식 뜻 나열 금지. 실무 뜻(pm)과 별개로 9급 공무원·계리직 시험에서 빈출되는 핵심 품사(명사·동사·형용사 등)의 중요 뜻만 빈출 우선순위로 엄격 선별해 1~3개 유지(억지로 3개 채우기·지엽 뜻·괄호 부가 설명 금지). 특히 배열의 각 항목(1칸)에는 쉼표(,)·슬래시(/)·가운뎃점(·)으로 여러 뜻을 묶지 말고 반드시 짧고 명확한 대표 뜻 1개만 표기하세요(예: ["모호한, 분명치 않은"] 금지 → ["모호한"]).
-- pm(실무 뜻): 단어 그 자체가 우체국 우편·물류·금융·예금·보험·행정·법무 독립 전문 용어로 쓰일 때만 수록(예: account→계좌·예금, deposit→예금·보증금·입금하다, surface→육로·일반 우편). 각 항목당 쉼표 없이 대표 뜻 1개만 표기하며, 일반 뜻에 '우편물·창구'를 억지로 붙인 합성 구문 및 m과 의미가 겹치는 뜻은 엄격 배제(없으면 []).
-- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 위 [공통 어휘 선별 기준]의 핵심 통과(S·A급) 어휘만 분류별 최대 3개 선별(적합한 어휘가 없으면 반드시 []). 기초 중학 어휘·지엽 어휘 배제. 파생어(der)는 단순 -ly, -ness, -er 기계적 파생어 중 시험 가치가 낮은 것은 제외하고 accountable, deterrent, expeditious, competence처럼 실전 출제 가치가 있는 어휘만 선별. 각 연관어 m에도 괄호·쉼표 없이 시험 핵심 대표 뜻 1개만 표기.
-- ex: [{en,ko}] 3개 — 영어(en)는 7~11단어 내외의 간결하고 명확한 문장(불필요한 수식어·긴 종속절 금지). 일반 공무원 독해 문맥과 우체국·계리직 실무 문맥의 균형을 맞추고, pm이 1개 이상 있으면 최소 1개는 그 실무 뜻이 쓰인 예문 포함. 해석(ko)은 평문("~다", "~했다") 기본, 명령·요청문만 대화체.`;
-
+- pm(실무 뜻): m(핵심 뜻)만 보고는 유추하기 어려운, 우체국 우편·물류·금융·예금·보험·행정·법무 분야의 완전히 독립된 특수 전문 뜻이 있을 때만 수록(허용 예: account[설명]→계좌·예금, premium[고급의]→보험료, surface[표면]→일반우편, competent[유능한]→관할권이 있는). 각 항목당 쉼표 없이 대표 뜻 1개만 표기. m과 뉘앙스가 비슷하거나 동의어·유사어 수준인 뜻, 일반 뜻에 '우편물·창구'를 억지로 붙인 합성 구문은 엄격 금지(금지 예: compensate[보상하다]→배상하다 X, attribute[속성]→특성 X, submit[제출하다]→접수하다 X). 대부분의 일반 단어는 pm을 반드시 []로 비워둘 것.- r: {syn:[{w,m}], ant:[{w,m}], der:[{w,m}]} — 위 [공통 어휘 선별 기준]의 핵심 통과(S·A급) 어휘만 분류별 최대 3개 선별(적합한 어휘가 없으면 반드시 []). 기초 중학 어휘·지엽 어휘 배제. 파생어(der)는 단순 -ly, -ness, -er 기계적 파생어 중 시험 가치가 낮은 것은 제외하고 accountable, deterrent, expeditious, competence처럼 실전 출제 가치가 있는 어휘만 선별. 각 연관어 m에는 괄호·쉼표 없이 대표 뜻 1개만 표기하되, 유의어(syn)·반의어(ant)는 해당 단어의 일반 1번 뜻이 아니라 반드시 표제어(w)의 핵심 뜻(m)·실무 뜻(pm)과 의미가 직접 통하는 맥락의 뜻으로 표기(예: attribute[속성]의 유의어면 property(재산)·quality(품질) 금지 → property(특성)·quality(성질)).
+- ex: [{en,ko}] 3개 — 영어(en)는 7~11단어 내외의 간결하고 명확한 문장(불필요한 수식어·긴 종속절 금지). 모든 예문과 한국어 해석(ko)은 반드시 m(핵심 뜻) 또는 pm(실무 뜻)에 수록된 의미가 그대로 드러나도록 작성하고, 핵심 뜻과 동떨어진 과도한 의역은 금지(예: attribute 핵심 뜻이 '속성, 기인하다'일 때 '판명되었다'처럼 무관한 의역 금지). 일반 공무원 독해 문맥과 우체국·계리직 실무 문맥의 균형을 맞추고, pm이 1개 이상 있으면 최소 1개는 그 실무 뜻이 쓰인 예문 포함. 해석(ko)은 평문("~다", "~했다") 기본, 명령·요청문만 대화체.`;
     async function analyzeSingleWordAI(inputText, assignedCategories = [], forceRefresh = false) {
       const cleanedInput = String(inputText || '').trim();
       const cacheKey = cleanedInput.toLowerCase();
@@ -3088,6 +3086,10 @@ ${COMMON_EXAM_VOCAB_RULES}`;
       }, [pullLatestCloudIfNewer]);
 
       useEffect(() => {
+        if (window.__JEBI_FB__) {
+          setFbReady(true);
+          return;
+        }
         const onReady = () => setFbReady(true);
         window.addEventListener('jebi-fb-ready', onReady);
         return () => window.removeEventListener('jebi-fb-ready', onReady);
@@ -3335,6 +3337,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
           if (cred?.accessToken) {
             setStoredDriveAccessToken(cred.accessToken);
           }
+          setFbReady(true);
           window.trackJebiEvent?.('google_login', { method: 'google' });
           setIsCloudModalOpen(false);
           setLoginPromptReason('');
