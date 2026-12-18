@@ -3458,6 +3458,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
       const [isBulkAnalyzing, setIsBulkAnalyzing] = useState(false);
       const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0 });
       const [bulkReviewState, setBulkReviewState] = useState(null);
+      [retryingBulkFlagIds, setRetryingBulkFlagIds] = useState([]);
       const [csvPendingRawText, setCsvPendingRawText] = useState('');
       const [csvPendingCount, setCsvPendingCount] = useState(0);
       const [csvAskCategoryModal, setCsvAskCategoryModal] = useState(false);
@@ -3820,11 +3821,13 @@ ${COMMON_EXAM_VOCAB_RULES}`;
                     id: `flag-fail-${i}-${t.word}`,
                     origWord: t.word,
                     correctedWord: '',
-                    noticeType: 'invalid',
+                    noticeType: 'failed',
                     noticeMessage:
-                      'AI 분석에 일시적으로 실패해 뜻이 비어 있습니다. 제외 후 해당 단어만 다시 등록해 주세요.',
+                      'AI 분석에 일시적으로 실패했습니다. 아래 [재분석] 버튼을 눌러 바로 다시 시도할 수 있습니다.',
                     item: null,
                     rawItem: null,
+                    rawTarget: t,
+                    mergedRowCats,
                     action: 'exclude',
                     isCorrectedDuplicate: false
                   });
@@ -3969,6 +3972,142 @@ ${COMMON_EXAM_VOCAB_RULES}`;
           showToast(err?.message || '일괄 등록 중 오류가 발생했습니다.', 'error');
         } finally {
           setIsBulkAnalyzing(false);
+        }
+      };
+      const handleRetryBulkFlaggedItem = async (flagId) => {
+        if (!bulkReviewState) return;
+        const target = bulkReviewState.flaggedItems.find((f) => f.id === flagId);
+        if (!target || retryingBulkFlagIds.includes(flagId)) return;
+
+        setRetryingBulkFlagIds((prev) => (prev.includes(flagId) ? prev : [...prev, flagId]));
+        try {
+          const rowCats = target.mergedRowCats || bulkReviewState.commitOpts?.assignedCats || [];
+          const aiItem = await analyzeSingleWordAI(target.origWord, rowCats, true);
+
+          if (aiItem?._invalid) {
+            setBulkReviewState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    flaggedItems: prev.flaggedItems.map((row) =>
+                      row.id === flagId
+                        ? {
+                            ...row,
+                            noticeType: 'invalid',
+                            noticeMessage:
+                              aiItem._notice?.message || '존재하지 않거나 올바르지 않은 영단어입니다.',
+                            item: null,
+                            rawItem: null,
+                            action: 'exclude'
+                          }
+                        : row
+                    )
+                  }
+                : null
+            );
+            return;
+          }
+
+          const t = target.rawTarget || {
+            word: target.origWord,
+            meanings: [],
+            practicalMeanings: [],
+            phonetic: '',
+            etymology: ''
+          };
+
+          const buildMerged = (wordText) =>
+            normalizeWordItem({
+              ...aiItem,
+              word: wordText,
+              isPhrase: t.isPhrase !== undefined ? t.isPhrase : aiItem.isPhrase,
+              phonetic: t.phonetic || aiItem.phonetic,
+              etymology: t.etymology || aiItem.etymology,
+              meanings:
+                (t.meanings || []).length > 0
+                  ? Array.from(new Set([...t.meanings, ...(aiItem.meanings || [])]))
+                  : aiItem.meanings,
+              practicalMeanings:
+                (t.practicalMeanings || []).length > 0
+                  ? Array.from(new Set([...t.practicalMeanings, ...(aiItem.practicalMeanings || [])]))
+                  : aiItem.practicalMeanings,
+              related: aiItem.related,
+              examples: aiItem.examples,
+              memorized: t.memorized !== undefined ? t.memorized : false,
+              categories: rowCats,
+              createdAt: Date.now()
+            });
+
+          const notice = aiItem._notice;
+          const corrected = aiItem._correctedWord || aiItem.word || target.origWord;
+          const isTypo =
+            notice?.type === 'typo' && corrected.toLowerCase() !== target.origWord.toLowerCase();
+          const fixedItem = buildMerged(isTypo ? corrected : target.origWord);
+          const originalItem = buildMerged(target.origWord);
+          const existingLowerSet = new Set(words.map((w) => w.word.toLowerCase()));
+
+          setBulkReviewState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  flaggedItems: prev.flaggedItems.map((row) => {
+                    if (row.id !== flagId) return row;
+                    if (isTypo && fixedItem) {
+                      return {
+                        ...row,
+                        correctedWord: corrected,
+                        noticeType: 'typo',
+                        noticeMessage: notice.message,
+                        item: fixedItem,
+                        rawItem: originalItem || fixedItem,
+                        action: 'fix',
+                        isCorrectedDuplicate: existingLowerSet.has(corrected.toLowerCase())
+                      };
+                    }
+                    if (notice && notice.type && notice.type !== 'none') {
+                      return {
+                        ...row,
+                        correctedWord: '',
+                        noticeType: notice.type,
+                        noticeMessage: notice.message,
+                        item: originalItem,
+                        rawItem: originalItem,
+                        action: 'keep',
+                        isCorrectedDuplicate: false
+                      };
+                    }
+                    return {
+                      ...row,
+                      correctedWord: '',
+                      noticeType: 'recovered',
+                      noticeMessage: '재분석에 성공했습니다. 등록 완료를 누르면 함께 등록됩니다.',
+                      item: originalItem,
+                      rawItem: originalItem,
+                      action: 'keep',
+                      isCorrectedDuplicate: false
+                    };
+                  })
+                }
+              : null
+          );
+          showToast(`'${target.origWord}' 재분석 완료`);
+        } catch (err) {
+          showToast(
+            err?.message || `'${target.origWord}' 재분석에 실패했습니다. 잠시 후 다시 눌러 주세요.`,
+            'error'
+          );
+        } finally {
+          setRetryingBulkFlagIds((prev) => prev.filter((id) => id !== flagId));
+        }
+      };
+
+      const handleRetryAllFailedBulkItems = async () => {
+        if (!bulkReviewState) return;
+        const failedIds = bulkReviewState.flaggedItems
+          .filter((f) => f.noticeType === 'failed')
+          .map((f) => f.id);
+        for (const id of failedIds) {
+          await handleRetryBulkFlaggedItem(id);
         }
       };
 
@@ -7027,10 +7166,12 @@ ${COMMON_EXAM_VOCAB_RULES}`;
             </div>
           )}
 
-          {/* 일괄 등록 오타·경고 확인 모달 */}
+                   {/* 일괄 등록 오타·경고 확인 모달 */}
           {bulkReviewState && (
             <div
-              onClick={() => setBulkReviewState(null)}
+              onClick={() => {
+                if (retryingBulkFlagIds.length === 0) setBulkReviewState(null);
+              }}
               className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3"
             >
               <div
@@ -7043,24 +7184,40 @@ ${COMMON_EXAM_VOCAB_RULES}`;
                     <h3 className="text-[15px] font-extrabold">일괄 등록 확인</h3>
                   </div>
                   <div className="flex items-center gap-1">
+                    {bulkReviewState.flaggedItems.some((row) => row.noticeType === 'failed') && (
+                      <button
+                        type="button"
+                        disabled={retryingBulkFlagIds.length > 0}
+                        onClick={handleRetryAllFailedBulkItems}
+                        className="h-6 px-2 rounded-md bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 disabled:opacity-50 text-amber-700 dark:text-amber-300 text-[11px] font-bold inline-flex items-center gap-1"
+                      >
+                        <Icon
+                          name="refresh-cw"
+                          className={`w-3 h-3 ${retryingBulkFlagIds.length > 0 ? 'animate-spin' : ''}`}
+                        />
+                        <span>실패 재분석</span>
+                      </button>
+                    )}
                     <button
                       type="button"
+                      disabled={retryingBulkFlagIds.length > 0}
                       onClick={() =>
                         setBulkReviewState((prev) => ({
                           ...prev,
                           flaggedItems: prev.flaggedItems.map((row) =>
-                            row.noticeType === 'invalid'
+                            row.noticeType === 'invalid' || row.noticeType === 'failed'
                               ? row
                               : { ...row, action: row.correctedWord ? 'fix' : 'keep' }
                           )
                         }))
                       }
-                      className="h-6 px-2 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold"
+                      className="h-6 px-2 rounded-md bg-indigo-50 dark:bg-indigo-950/60 disabled:opacity-50 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold"
                     >
                       전체 등록
                     </button>
                     <button
                       type="button"
+                      disabled={retryingBulkFlagIds.length > 0}
                       onClick={() =>
                         setBulkReviewState((prev) => ({
                           ...prev,
@@ -7070,7 +7227,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
                           }))
                         }))
                       }
-                      className="h-6 px-2 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-[11px] font-bold"
+                      className="h-6 px-2 rounded-md bg-rose-50 dark:bg-rose-950/60 disabled:opacity-50 text-rose-600 dark:text-rose-300 text-[11px] font-bold"
                     >
                       전체 제외
                     </button>
@@ -7080,109 +7237,142 @@ ${COMMON_EXAM_VOCAB_RULES}`;
                   확인할 단어가 {bulkReviewState.flaggedItems.length}개 있습니다. 각 단어의 등록 여부를 선택해 주세요.
                 </p>
                 <div className="space-y-2">
-                  {bulkReviewState.flaggedItems.map((f, idx) => (
-                    <div
-                      key={f.id}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-slate-900 dark:text-white">
-                          {f.origWord}
-                          {f.correctedWord ? ` → ${f.correctedWord}` : ''}
-                        </span>
-                        <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                          {f.noticeType === 'typo'
-                            ? '오타 의심'
-                            : f.noticeType === 'invalid'
-                            ? '확인 필요'
-                            : f.noticeType === 'basic'
-                            ? '기초 어휘'
-                            : '지엽 어휘'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{f.noticeMessage}</p>
-                      {(f.item?.meanings || []).length > 0 && f.noticeType !== 'invalid' && (
-                        <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                          뜻: {f.item.meanings.join(', ')}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap gap-1.5">
-                        {f.correctedWord && (
+                  {bulkReviewState.flaggedItems.map((f, idx) => {
+                    const isRetryingThis = retryingBulkFlagIds.includes(f.id);
+                    const canRegister = f.noticeType !== 'invalid' && f.noticeType !== 'failed';
+                    return (
+                      <div
+                        key={f.id}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-slate-900 dark:text-white">
+                            {f.origWord}
+                            {f.correctedWord ? ` → ${f.correctedWord}` : ''}
+                          </span>
+                          <span
+                            className={`text-[11px] font-bold ${
+                              f.noticeType === 'recovered'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : f.noticeType === 'failed'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            {f.noticeType === 'typo'
+                              ? '오타 의심'
+                              : f.noticeType === 'failed'
+                              ? '분석 실패'
+                              : f.noticeType === 'recovered'
+                              ? '재분석 완료'
+                              : f.noticeType === 'invalid'
+                              ? '확인 필요'
+                              : f.noticeType === 'basic'
+                              ? '기초 어휘'
+                              : '지엽 어휘'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{f.noticeMessage}</p>
+                        {(f.item?.meanings || []).length > 0 && canRegister && (
+                          <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                            뜻: {f.item.meanings.join(', ')}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {f.noticeType === 'failed' && (
+                            <button
+                              type="button"
+                              disabled={isRetryingThis}
+                              onClick={() => handleRetryBulkFlaggedItem(f.id)}
+                              className="h-7 px-2.5 rounded-lg text-[11px] font-bold border bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 border-indigo-600 text-white inline-flex items-center gap-1"
+                            >
+                              <Icon
+                                name="refresh-cw"
+                                className={`w-3 h-3 ${isRetryingThis ? 'animate-spin' : ''}`}
+                              />
+                              <span>{isRetryingThis ? '재분석 중...' : '재분석'}</span>
+                            </button>
+                          )}
+                          {f.correctedWord && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBulkReviewState((prev) => ({
+                                  ...prev,
+                                  flaggedItems: prev.flaggedItems.map((row, i) =>
+                                    i === idx ? { ...row, action: 'fix' } : row
+                                  )
+                                }))
+                              }
+                              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border ${
+                                f.action === 'fix'
+                                  ? 'bg-indigo-600 border-indigo-600 text-white'
+                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              '{f.correctedWord}'(으)로 수정
+                            </button>
+                          )}
+                          {canRegister && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBulkReviewState((prev) => ({
+                                  ...prev,
+                                  flaggedItems: prev.flaggedItems.map((row, i) =>
+                                    i === idx ? { ...row, action: 'keep' } : row
+                                  )
+                                }))
+                              }
+                              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border ${
+                                f.action === 'keep'
+                                  ? 'bg-indigo-600 border-indigo-600 text-white'
+                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {f.noticeType === 'recovered' ? '등록' : '원본 등록'}
+                            </button>
+                          )}
                           <button
                             type="button"
+                            disabled={isRetryingThis}
                             onClick={() =>
                               setBulkReviewState((prev) => ({
                                 ...prev,
                                 flaggedItems: prev.flaggedItems.map((row, i) =>
-                                  i === idx ? { ...row, action: 'fix' } : row
+                                  i === idx ? { ...row, action: 'exclude' } : row
                                 )
                               }))
                             }
-                            className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border ${
-                              f.action === 'fix'
-                                ? 'bg-indigo-600 border-indigo-600 text-white'
+                            className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border disabled:opacity-50 ${
+                              f.action === 'exclude'
+                                ? 'bg-rose-600 border-rose-600 text-white'
                                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                             }`}
                           >
-                            '{f.correctedWord}'(으)로 수정
+                            제외
                           </button>
-                        )}
-                        {f.noticeType !== 'invalid' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBulkReviewState((prev) => ({
-                                ...prev,
-                                flaggedItems: prev.flaggedItems.map((row, i) =>
-                                  i === idx ? { ...row, action: 'keep' } : row
-                                )
-                              }))
-                            }
-                            className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border ${
-                              f.action === 'keep'
-                                ? 'bg-indigo-600 border-indigo-600 text-white'
-                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            원본 등록
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setBulkReviewState((prev) => ({
-                              ...prev,
-                              flaggedItems: prev.flaggedItems.map((row, i) =>
-                                i === idx ? { ...row, action: 'exclude' } : row
-                              )
-                            }))
-                          }
-                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border ${
-                            f.action === 'exclude'
-                              ? 'bg-rose-600 border-rose-600 text-white'
-                              : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          제외
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div className="flex justify-end gap-2 pt-1">
                   <button
                     type="button"
+                    disabled={retryingBulkFlagIds.length > 0}
                     onClick={() => setBulkReviewState(null)}
-                    className="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold"
+                    className="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-50 text-slate-700 dark:text-slate-300 text-xs font-bold"
                   >
                     취소
                   </button>
                   <button
                     type="button"
+                    disabled={retryingBulkFlagIds.length > 0}
                     onClick={handleConfirmBulkReview}
-                    className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                    className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold"
                   >
-                    등록 완료
+                    {retryingBulkFlagIds.length > 0 ? '재분석 중...' : '등록 완료'}
                   </button>
                 </div>
               </div>
