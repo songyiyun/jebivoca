@@ -1740,7 +1740,7 @@ ${COMMON_EXAM_VOCAB_RULES}
         required: ['items']
       };
 
-      const chunkSize = 8;
+      const chunkSize = 5;
       const chunks = [];
       for (let i = 0; i < missing.length; i += chunkSize) {
         chunks.push(missing.slice(i, i + chunkSize));
@@ -1769,7 +1769,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
               generationConfig: {
                 responseMimeType: 'application/json',
                 responseSchema: batchObjectSchema,
-                maxOutputTokens: 7500
+                maxOutputTokens: 8192
               }
             });
             const rawJson = parseJsonFromGemini(data);
@@ -1865,6 +1865,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
                    const remainingWords = chunk.filter((fw) => !matchedInChunk.has(fw.toLowerCase()));
           if (remainingWords.length > 0) {
             for (let rIdx = 0; rIdx < remainingWords.length; rIdx += 2) {
+              if (rIdx > 0) await new Promise((r) => setTimeout(r, 350));
               const pair = remainingWords.slice(rIdx, rIdx + 2);
               await Promise.all(
                 pair.map(async (fw, offset) => {
@@ -3617,7 +3618,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
       const bulkEstimatedTime = useMemo(() => {
         if (bulkTargetCount <= 0) return '-';
         if (!bulkUseAI || bulkAiNeededCount <= 0) return '즉시 등록';
-        const batches = Math.ceil(bulkAiNeededCount / 8);
+        const batches = Math.ceil(bulkAiNeededCount / 5);
         const waves = Math.ceil(batches / 3);
         const minSec = Math.max(5, Math.round(waves * 6 + bulkAiNeededCount * 0.3));
         const maxSec = Math.max(10, Math.round(waves * 10 + bulkAiNeededCount * 0.55));
@@ -3809,15 +3810,30 @@ ${COMMON_EXAM_VOCAB_RULES}`;
 
             aiTargets.forEach((t, i) => {
               const mergedRowCats = Array.from(new Set([...(t.categories || []), ...assignedCats]));
-              const aiItem = aiByOrig.get(t.word.toLowerCase()) || null;
+                            const aiItem = aiByOrig.get(t.word.toLowerCase()) || null;
               if (!aiItem) {
+                if (t.meanings.length === 0) {
+                  flaggedItems.push({
+                    id: `flag-fail-${i}-${t.word}`,
+                    origWord: t.word,
+                    correctedWord: '',
+                    noticeType: 'invalid',
+                    noticeMessage:
+                      'AI 분석에 일시적으로 실패해 뜻이 비어 있습니다. 제외 후 해당 단어만 다시 등록해 주세요.',
+                    item: null,
+                    rawItem: null,
+                    action: 'exclude',
+                    isCorrectedDuplicate: false
+                  });
+                  return;
+                }
                 const fallback = normalizeWordItem({
                   id: `w-bulk-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
                   word: t.word,
                   isPhrase: t.isPhrase !== undefined ? t.isPhrase : t.word.includes(' '),
                   phonetic: t.phonetic,
                   etymology: t.etymology,
-                  meanings: t.meanings.length ? t.meanings : ['뜻 미입력'],
+                  meanings: t.meanings,
                   practicalMeanings: t.practicalMeanings,
                   examples: [],
                   memorized: t.memorized !== undefined ? t.memorized : false,
