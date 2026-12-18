@@ -3458,7 +3458,7 @@ ${COMMON_EXAM_VOCAB_RULES}`;
       const [isBulkAnalyzing, setIsBulkAnalyzing] = useState(false);
       const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0 });
       const [bulkReviewState, setBulkReviewState] = useState(null);
-      [retryingBulkFlagIds, setRetryingBulkFlagIds] = useState([]);
+      const [retryingBulkFlagIds, setRetryingBulkFlagIds] = useState([]);
       const [csvPendingRawText, setCsvPendingRawText] = useState('');
       const [csvPendingCount, setCsvPendingCount] = useState(0);
       const [csvAskCategoryModal, setCsvAskCategoryModal] = useState(false);
